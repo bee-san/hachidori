@@ -718,6 +718,11 @@ check('reading-only query reaches the kanji headword', () => {
   eq(results[0].term.expression, '食べる', 'expression');
 });
 
+check('a middle dot after a word is not part of the match', () => {
+  eq(lookup('食べる・漢字').results[0].matched, '食べる', 'trailing dot');
+  eq(lookup('食べ・る').results[0].matched, '食べ・る', 'dot between characters');
+});
+
 check('text preprocessing preserves raw matched kana, width, decomposition, and kanji variants', () => {
   for (const [query, expression] of [
     ['タベル', '食べる'], ['ﾀﾍﾞﾙ', '食べる'], ['たへ\u3099る', '食べる'], ['讀む', '読む'],
