@@ -9,6 +9,7 @@
 
 import { describeErrorOrJson } from "./error-text.js";
 import { createProfileRules } from "./profile-rules-settings.js";
+import { createChangeRunner } from "./settings-dom.js";
 
 const { JAPANESE_PROFILE_ID, hasProfiles, hasDictionaryProfiles, languagesEnabled, profileUsable,
   profiles: optionProfiles } = globalThis.HDReaderOptions;
@@ -41,7 +42,9 @@ function newProfileId() {
 export function createProfileListSettings({ document, element, send, setStatus, languageName, readOptionsRecord,
   readDictionaryState, readSelection, readEditedProfile, readActiveProfileId, chooseEditedProfile, setDefaultProfile,
   renameProfile, writeRules, settleEdits, afterProfileChange }) {
-  let busy = false;
+  const changes = createChangeRunner({ document, render,
+    fail: error => setStatus(describeErrorOrJson(error), "error", error) });
+  const { run } = changes;
   let removing = null;
 
   function create(tag, { className = "", text = "", ...attributes } = {}) {
@@ -91,28 +94,6 @@ export function createProfileListSettings({ document, element, send, setStatus, 
     if (state === null) return 0;
     if (!hasDictionaryProfiles(state)) return profileId === JAPANESE_PROFILE_ID ? state.dictionaries?.length ?? 0 : 0;
     return state.profiles?.[profileId]?.dictionaries?.length ?? 0;
-  }
-
-  // Runs one change at a time; focus goes to `next` when the action returns
-  // one, else back to the control that started it.
-  async function run(action) {
-    if (busy) return;
-    const trigger = document.activeElement;
-    let next = null;
-    busy = true;
-    render();
-    try {
-      next = await action();
-    } catch (error) {
-      setStatus(describeErrorOrJson(error), "error", error);
-    } finally {
-      busy = false;
-      render();
-      const focused = document.activeElement;
-      const lost = focused === null || focused === document.body || !focused.isConnected;
-      if (next?.isConnected && (lost || focused === trigger)) next.focus();
-      else if (lost && trigger?.isConnected && !trigger.disabled) trigger.focus();
-    }
   }
 
   function rowOf(profileId) {
@@ -216,7 +197,7 @@ export function createProfileListSettings({ document, element, send, setStatus, 
       list.replaceChildren(...rows.map(row => buildRow(row.profile, row)));
       if (focused) (rowOf(focused.id)?.querySelector(`[data-role="${focused.role}"]`) ?? rowOf(focused.id)?.querySelector("button"))?.focus();
     }
-    for (const control of list.querySelectorAll("button, input")) control.disabled = busy;
+    for (const control of list.querySelectorAll("button, input")) control.disabled = changes.busy();
     setText(help, several
       ? "Lookups use the default profile unless a rule below picks another. Settings shows one profile at a time: every"
         + " other section changes the profile marked Settings shows. Copy makes a new profile with the same settings and"
@@ -254,9 +235,10 @@ export function createProfileListSettings({ document, element, send, setStatus, 
     const label = profileLabel(profile);
     const language = languageName(profile.language);
     const shared = profileList().some(other => other.id !== profile.id && other.language === profile.language);
+    const kept = shared ? ` for your other ${language} profiles` : "";
     panelPart("profile-remove-text").textContent = `Remove ${label}? Its settings, its list of dictionaries and its rules`
       + ` are deleted. Its dictionaries stay in your library, and the ${language} personal dictionary, lookup counts and`
-      + ` marked words are kept${shared ? ` for your other ${language} profiles` : ""}.`;
+      + ` marked words are kept${kept}.`;
     panelPart("profile-remove-confirm").textContent = `Remove ${label}`;
     list.after(panel);
     // Cancel first, so Enter pressed twice does not remove a profile.
@@ -318,8 +300,8 @@ export function createProfileListSettings({ document, element, send, setStatus, 
     renderRows();
     renderRules(hasProfiles(readOptionsRecord()) && shownProfiles().length > 1);
     if (removing !== null && !profileList().some(profile => profile.id === removing.id)) closeRemoval();
-    panelPart("profile-remove-confirm").disabled = busy;
-    panelPart("profile-remove-cancel").disabled = busy;
+    panelPart("profile-remove-confirm").disabled = changes.busy();
+    panelPart("profile-remove-cancel").disabled = changes.busy();
   }
 
   return { render };

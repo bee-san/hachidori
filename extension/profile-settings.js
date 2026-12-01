@@ -14,6 +14,7 @@ import { describeErrorOrJson } from "./error-text.js";
 import { customDictionaryDocumentFor, languageEntryCount } from "./custom-dictionary.js";
 import { heldLanguages } from "./profile-state.js";
 import { createProfileRules } from "./profile-rules-settings.js";
+import { createChangeRunner } from "./settings-dom.js";
 
 const { JAPANESE_PROFILE_ID, hasProfiles, hasDictionaryProfiles, languagesEnabled, profilesEnabled,
   profiles: optionProfiles } = globalThis.HDReaderOptions;
@@ -58,7 +59,9 @@ export function createProfileSettings({ document, element, send, setStatus, read
   useEditedProfileForLookups, writeAutoSwitch, writeRules, settleEdits, afterProfileChange, openLanguages, isLinked = () => false }) {
   const registry = globalThis.HDLanguages;
   const originals = new Map();
-  let busy = false;
+  const changes = createChangeRunner({ document, render,
+    fail: error => setStatus(describeErrorOrJson(error), "error", error) });
+  const { run } = changes;
   let removing = null;
   let held = [];
   // While linked, the packs the host has too (17.6); null otherwise.
@@ -240,11 +243,11 @@ export function createProfileSettings({ document, element, send, setStatus, read
     const editedProfile = readEditedProfile();
     renderChoices(select, profileList().map(profile => [profile.id, profileLabel(profile)]));
     if (select.value !== editedProfile.id && select !== document.activeElement) select.value = editedProfile.id;
-    select.disabled = busy;
+    select.disabled = changes.busy();
     const active = readActiveProfileId() === editedProfile.id;
     // Enabled while pressed, as the theme store's Current theme is, so it
     // keeps focus after a click.
-    use.disabled = busy;
+    use.disabled = changes.busy();
     use.setAttribute("aria-pressed", String(active));
     setText(use, active ? "Used for lookups" : "Use for lookups");
     setText(hint, "The language whose settings and dictionaries this page shows and changes."
@@ -297,7 +300,7 @@ export function createProfileSettings({ document, element, send, setStatus, read
       }));
       if (focused) rowNamed(container, attribute, focused)?.querySelector("button")?.focus();
     }
-    for (const button of container.querySelectorAll("button")) button.disabled = busy;
+    for (const button of container.querySelectorAll("button")) button.disabled = changes.busy();
   }
 
   function renderProfiles() {
@@ -330,8 +333,8 @@ export function createProfileSettings({ document, element, send, setStatus, read
       .filter(code => !used.has(code) && (hostLanguages === null || hostLanguages.has(code)))
       .sort((a, b) => languageName(a).localeCompare(languageName(b), "en"));
     renderChoices(addSelect, [["", "Choose a language"], ...codes.map(code => [code, optionLabel(code)])]);
-    addSelect.disabled = busy;
-    addButton.disabled = busy;
+    addSelect.disabled = changes.busy();
+    addButton.disabled = changes.busy();
     addControls.hidden = codes.length === 0;
     setText(card.querySelector("#settings-language-add-help"), codes.length === 0
       ? "This Hachidori has no other language yet."
@@ -375,9 +378,10 @@ export function createProfileSettings({ document, element, send, setStatus, read
     const shared = profileList().some(other => other.id !== profile.id && other.language === profile.language);
     panelPart("settings-language-erase").closest("label").hidden = shared;
     panelPart("settings-language-erase-help").hidden = shared;
+    const kept = shared ? ` for your other ${name} profiles` : "";
     panelPart("settings-language-remove-text").textContent = `Remove ${profile.name ?? name}? Its settings and its`
       + " list of dictionaries are deleted. Its dictionaries stay in your library, and its personal dictionary,"
-      + ` lookup counts and marked words are kept${shared ? ` for your other ${name} profiles` : ""}.`;
+      + ` lookup counts and marked words are kept${kept}.`;
     panelPart("settings-language-erase").checked = false;
     panelPart("settings-language-erase-label").textContent =
       `Also erase my ${name} personal dictionary, lookup counts and marked words`;
@@ -407,28 +411,6 @@ export function createProfileSettings({ document, element, send, setStatus, read
     panel.remove();
     if (!focused) return;
     (rowNamed(card.querySelector("#settings-language-profiles"), "profileId", id)?.querySelector("button") ?? addSelect).focus();
-  }
-
-  // Runs one change at a time. A control disabled while busy gets its focus
-  // back; `action` may name where focus goes instead, when its control is gone.
-  async function run(action) {
-    if (busy) return;
-    const trigger = document.activeElement;
-    let next = null;
-    busy = true;
-    render();
-    try {
-      next = await action();
-    } catch (error) {
-      setStatus(describeErrorOrJson(error), "error", error);
-    } finally {
-      busy = false;
-      render();
-      const focused = document.activeElement;
-      const lost = focused === null || focused === document.body || !focused.isConnected;
-      if (next?.isConnected && (lost || focused === trigger)) next.focus();
-      else if (lost && trigger?.isConnected && !trigger.disabled) trigger.focus();
-    }
   }
 
   // Adding copies the edited profile's settings, including its unsaved edits,
@@ -602,8 +584,8 @@ export function createProfileSettings({ document, element, send, setStatus, read
     renderAvailable();
     renderHeld();
     if (removing !== null && !profileList().some(profile => profile.id === removing.id)) closeRemoval();
-    panelPart("settings-language-remove-confirm").disabled = busy;
-    panelPart("settings-language-remove-cancel").disabled = busy;
+    panelPart("settings-language-remove-confirm").disabled = changes.busy();
+    panelPart("settings-language-remove-cancel").disabled = changes.busy();
     renderScopeNotes(shown);
     renderResetHints(shown);
     renderClipboardHint(shown);

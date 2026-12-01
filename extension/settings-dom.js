@@ -88,6 +88,34 @@ export function setStatusOutput(output, message, tone, error = null) {
   else if (!shown) showErrorCopy(output, recordUserError(output.ownerDocument.defaultView, output.id, message, error));
 }
 
+// Runs one change at a time and renders as it starts and ends; `busy()` is true
+// in between, while `render` disables the controls. A control disabled that way
+// gets its focus back; `action` may name where focus goes instead, when its
+// control is gone. `fail` shows an action's error.
+export function createChangeRunner({ document, render, fail }) {
+  let busy = false;
+  async function run(action) {
+    if (busy) return;
+    const trigger = document.activeElement;
+    let next = null;
+    busy = true;
+    render();
+    try {
+      next = await action();
+    } catch (error) {
+      fail(error);
+    } finally {
+      busy = false;
+      render();
+      const focused = document.activeElement;
+      const lost = focused === null || focused === document.body || !focused.isConnected;
+      if (next?.isConnected && (lost || focused === trigger)) next.focus();
+      else if (lost && trigger?.isConnected && !trigger.disabled) trigger.focus();
+    }
+  }
+  return { run, busy: () => busy };
+}
+
 export function reorderSettingsRows(container, ordered) {
   if (ordered.length === container.children.length && ordered.every((row, index) => container.children[index] === row)) return;
   const focused = ordered.find(row => row.contains(container.ownerDocument.activeElement));

@@ -590,8 +590,8 @@ function followEditedProfile() {
   const left = profileLabel(editedProfile);
   editedProfile = describedProfile(activeProfile()) ?? { ...JAPANESE_EDITED_PROFILE };
   discardProfileDrafts();
-  const cause = current === null ? `${left} was removed`
-    : `${current.language === "ja" ? "Profiles" : "Multiple languages"} was turned off`;
+  const feature = current?.language === "ja" ? "Profiles" : "Multiple languages";
+  const cause = current === null ? `${left} was removed` : `${feature} was turned off`;
   profileSettings?.announce(`${cause} in another Hachidori page, so Settings now shows ${profileLabel(editedProfile)}.`
     + ` Unsaved changes made for ${left} were discarded.`);
   return true;
