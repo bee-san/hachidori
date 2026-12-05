@@ -75,10 +75,13 @@ Two runtime rules keep one source for both browsers:
   `MediaStreamTrackProcessor`, so notes get no line audio or GIF; they still get
   the subtitle line as the sentence and the page screenshot, with a warning
   that says why.
-- **YouTube mining.** The same: notes get the caption line as
-  the sentence and, for `{screenshot}`, the video's frame, but no line audio or
-  GIF, with a warning that says why. Hovering a caption pauses the video as in
-  Chrome.
+- **YouTube mining.** Notes get the caption line as the sentence, the line's
+  audio for `{sentence-audio}` and, for `{screenshot}`, the video's frame, but
+  no GIF, with a warning that says why. The audio is what the viewer heard, as
+  in Chrome; Firefox reads it with a `ScriptProcessorNode`, since it has no
+  `MediaStreamTrackProcessor` ([architecture](architecture.md)). As in Chrome,
+  the video's sound goes through Hachidori's Web Audio graph once the page has
+  had a click or key press. Hovering a caption pauses the video as in Chrome.
 - **Crunchyroll mining (experimental).** The same as Netflix: notes from a
   user script's subtitles get the line as the sentence and the page
   screenshot, but no line audio or GIF, with a warning that says why.

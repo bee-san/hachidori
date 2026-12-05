@@ -38,6 +38,9 @@
     recorderPage: "youtube-recorder.html",
     requests: { start: "hd_youtube_capture_start", finish: "hd_youtube_capture_finish",
       cancel: "hd_youtube_capture_cancel", lineAudio: "hd_youtube_line_audio" },
+    // Its media is not protected, so Firefox, which has no tab capture, keeps
+    // the line audio with a ScriptProcessorNode.
+    scriptLineAudio: true,
     // The page does not replay a line while an ad plays.
     replayErrors: new Set(["ad"]),
     // A GIF of the tab keeps only the video, which shares the page with

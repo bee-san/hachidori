@@ -3780,6 +3780,12 @@ later, with the switch off too, so the video is never left silent. Another
 graph that already has the element leaves it alone, and the tab-capture path
 below records its lines.
 
+Firefox has no `MediaStreamTrackProcessor`. There, on YouTube only, whose media
+is not protected, the copy goes to a mono `ScriptProcessorNode` of 2,048 frames
+instead, connected to the destination so that it runs; each block is taken to
+end when it reaches the page. Netflix and Crunchyroll leave the video's sound
+alone in Firefox.
+
 The copy's blocks fill one `Float32Array` of 30 seconds at the context's rate,
 about 5.3 MB at 44.1 kHz, in the page's memory and nowhere else. Only playback
 at 1× is kept: a played stretch opens while the element plays at 1× with
