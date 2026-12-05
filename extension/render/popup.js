@@ -2177,20 +2177,23 @@
   // Yomitan places a child. Either falls back to the side that fits, then to
   // the roomier side. Like Yomitan's _getConstrainedPositionBinary, a pane
   // that fits on neither side is shortened to that side's room instead of
-  // covering the word, so the requested height is a maximum.
-  function calculatePopupPosition(anchorRect, popupSize, viewport, { gap = 4, padding = 6, vertical = false, preferBelow = false } = {}) {
-    const width = Math.min(popupSize.width, Math.max(1, viewport.width - padding * 2));
+  // covering the word, so the requested height is a maximum. Beside vertical
+  // text the same applies to the width unless keepWidth is set.
+  function calculatePopupPosition(anchorRect, popupSize, viewport, {
+    gap = 4, padding = 6, vertical = false, preferBelow = false, keepWidth = false,
+  } = {}) {
+    let width = Math.min(popupSize.width, Math.max(1, viewport.width - padding * 2));
     let height = Math.min(popupSize.height, Math.max(1, viewport.height - padding * 2));
     const clamp = (value, minimum, maximum) => Math.max(minimum, Math.min(value, maximum));
     let left;
     let top;
     let placement;
     if (vertical) {
-      const spaceRight = viewport.width - anchorRect.right - gap;
-      const spaceLeft = anchorRect.left - gap;
-      left = spaceRight >= width || spaceRight >= spaceLeft
-        ? anchorRect.right + gap
-        : anchorRect.left - gap - width;
+      const spaceRight = Math.max(0, viewport.width - padding - anchorRect.right - gap);
+      const spaceLeft = Math.max(0, anchorRect.left - gap - padding);
+      const placeRight = spaceRight >= width || spaceRight >= spaceLeft;
+      if (!keepWidth) width = Math.max(1, Math.min(width, placeRight ? spaceRight : spaceLeft));
+      left = placeRight ? anchorRect.right + gap : anchorRect.left - gap - width;
       top = anchorRect.top;
       placement = "beside";
     } else {
@@ -2264,9 +2267,11 @@
       const zoom = getCoordinateScale();
       preview.firstElementChild.style.maxWidth = `${Math.max(1, windowRef.innerWidth * zoom - 16)}px`;
       preview.firstElementChild.style.maxHeight = `${Math.max(1, windowRef.innerHeight * zoom - 16)}px`;
+      // The preview keeps its measured size and is clamped onto the screen,
+      // over its link if need be.
       const position = calculatePopupPosition(scaleRect(anchorRect, zoom), scaleRect(preview.getBoundingClientRect(), zoom), {
         width: windowRef.innerWidth * zoom, height: windowRef.innerHeight * zoom,
-      }, { gap: 8, padding: 8, vertical: true });
+      }, { gap: 8, padding: 8, vertical: true, keepWidth: true });
       preview.style.left = `${position.left}px`;
       preview.style.top = `${position.top}px`;
     }
