@@ -90,6 +90,18 @@ async function renderStage({ imageLookup, kanji, lookup, media }) {
         "below 100,214 300x380", "above 100,6 300x390", "below 100,214 300x380",
       ]);
   }
+  {
+    // Issue #801: beside vertical text a popup too wide for either side is
+    // narrowed to the roomier side's room, keeping the gap and padding,
+    // instead of being clamped over its word.
+    const viewport = { width: 1920, height: 1080 };
+    const beside = (anchor, width) => HDPopup.calculatePopupPosition(anchor, { width, height: 400 }, viewport, { vertical: true });
+    const summary = ({ left, width }) => `${left} ${width}`;
+    equal("calculatePopupPosition narrows a popup beside vertical text to the room on its side rather than covering its word",
+      [beside({ left: 350, top: 100, right: 380, bottom: 400 }, 1620), beside({ left: 1500, top: 100, right: 1530, bottom: 400 }, 1620),
+        beside({ left: 350, top: 100, right: 380, bottom: 400 }, 600)].map(summary),
+      ["384 1530", "6 1490", "384 600"]);
+  }
   check("render/glossary.js publishes HDGlossary", Boolean(HDGlossary), "HDGlossary was undefined");
   check("render/popup.js publishes HDPopup", Boolean(HDPopup), "HDPopup was undefined");
   if (!HDGlossary || !HDPopup) {
@@ -2516,7 +2528,7 @@ async function imagePreviewStage({ view, popup, shadow, window, candidate, resul
     const fractionalSize = { width: 294.390625, height: 220.796875 };
     const fractionalCornersFit = [0, 304].every(left => [0, 224].every(top => {
       const position = calculatePopupPosition({ left, top, right: left + 16, bottom: top + 16 },
-        fractionalSize, { width: 320, height: 240 }, { gap: 8, padding: 8, vertical: true });
+        fractionalSize, { width: 320, height: 240 }, { gap: 8, padding: 8, vertical: true, keepWidth: true });
       return position.left >= 8 && position.top >= 8
         && position.left + fractionalSize.width <= 312 && position.top + fractionalSize.height <= 232;
     }));
