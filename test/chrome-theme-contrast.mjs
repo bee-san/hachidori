@@ -348,11 +348,13 @@ try {
         colour.fillRect(0, 0, 1, 1);
         return { theme: root.host.dataset.hoshidictsTheme,
           backdropFilter: getComputedStyle(popup).backdropFilter,
+          scrollBackground: getComputedStyle(root.querySelector(".gsm-hoshidicts-content-scroll")).backgroundColor,
           textColor: [...colour.getImageData(0, 0, 1, 1).data.slice(0, 3)],
           rects: images.map(image => image.closest(".gloss-image-container").getBoundingClientRect().toJSON()) };
       });
       const pageTextUnchanged = textBefore === await pageTextSnapshot(tab);
-      const filterPassed = state.backdropFilter === "none";
+      // A translucent popup leaves its results transparent, so the background is drawn once (#784).
+      const filterPassed = state.backdropFilter === "none" && /^rgba\(.*, 0\)$/.test(state.scrollBackground);
       const cardRect = state.rects[0];
       const { png: cardPng, pixels: [ink, auto, background] } = await sample(tab, [
         ...state.rects.map(centre),
@@ -390,7 +392,8 @@ try {
         && preview.appearance === "monochrome" && near(previewInk, textColor)
         && ratio >= (scenario.forced ? 20 : 3);
       const passed = pageTextUnchanged && filterPassed && imagesPassed && words.every(measured => wordsPassed(measured, scenario.forced));
-      const result = { name: scenario.name, passed, theme: state.theme, pageTextUnchanged, backdropFilter: state.backdropFilter, ink, auto, background,
+      const result = { name: scenario.name, passed, theme: state.theme, pageTextUnchanged, backdropFilter: state.backdropFilter,
+        scrollBackground: state.scrollBackground, ink, auto, background,
         previewInk, textColor, contrast: Number(ratio.toFixed(2)),
         words: Object.fromEntries(wordTabs.map((word, index) => [word.name, Object.fromEntries(STATUSES.map(status => {
           const mark = words[index].marks[status];
@@ -403,6 +406,32 @@ try {
         words: words.map(({ png, rect, viewport }) => ({ png, rect, viewport })) });
       console.log(`${passed ? "ok  " : "FAIL"} ${scenario.name}${passed ? "" : ` ${JSON.stringify(result)}`}`);
     }
+    // An opaque popup repaints its own background, gradients included, under
+    // its results so Chromium keeps their text subpixel-antialiased (#784).
+    await media.send("Emulation.setEmulatedMedia", { features: [] });
+    await writeOptions({ popupTheme: "autumn", popupOpacityPercent: 100 });
+    await tab.mouse.move(2, 2);
+    await tab.keyboard.press("Escape");
+    const word = await tab.$eval("#word", node => {
+      const rect = node.getBoundingClientRect();
+      return { x: rect.left + 4, y: rect.top + rect.height / 2 };
+    });
+    await tab.mouse.move(word.x, word.y);
+    const opaque = await popupRoot(tab).waitFor(root => {
+      const popup = getComputedStyle(root.querySelector(".gsm-hoshidicts-popup"));
+      const scroll = root.querySelector(".gsm-hoshidicts-content-scroll");
+      if (root.host.dataset.hoshidictsTheme !== "autumn" || !scroll) return null;
+      const style = getComputedStyle(scroll);
+      const colour = new OffscreenCanvas(1, 1).getContext("2d");
+      colour.fillStyle = style.backgroundColor;
+      colour.fillRect(0, 0, 1, 1);
+      return { alpha: colour.getImageData(0, 0, 1, 1).data[3], color: style.backgroundColor, image: style.backgroundImage,
+        popupColor: popup.backgroundColor, popupImage: popup.backgroundImage };
+    });
+    const opaquePassed = opaque.alpha === 255 && opaque.color === opaque.popupColor
+      && opaque.image !== "none" && opaque.image === opaque.popupImage;
+    results.push({ name: "opaque results background", passed: opaquePassed, ...opaque });
+    console.log(`${opaquePassed ? "ok  " : "FAIL"} opaque results background${opaquePassed ? "" : ` ${JSON.stringify(opaque)}`}`);
   } catch (error) {
     interrupted = error;
     console.error(error);
@@ -418,7 +447,7 @@ try {
   if (tiles.length) await writeFilmstrip(tab, tiles);
   const output = resolve(dirname(filmstrip), "theme-contrast.json");
   writeFileSync(output, JSON.stringify({ chrome: await browser.version(), results }, null, 2));
-  console.log(`${results.filter(result => result.passed).length}/${scenarios.length} contrast rows passed`);
+  console.log(`${results.filter(result => result.passed).length}/${results.length} contrast rows passed`);
   if (interrupted || results.some(result => !result.passed)) process.exitCode = 1;
 } finally {
   await browser?.close();
