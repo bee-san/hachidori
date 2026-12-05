@@ -3092,6 +3092,17 @@ html[data-hoshidicts-theme="girlypop"],
   cursor: pointer;
 }
 
+/* Hachidori (#783): Jitendex-style tag pills (`data-sc-class="tag"`) pad an
+ * inline span, whose background covers the font's whole content area. The
+ * popup's CJK fonts make that about 1.45em, so a pill filled the line and
+ * stacked pills touched, with the Latin label sitting low. An inline-block
+ * sizes the pill from its own line height instead, as Yomitan's Latin-first
+ * font does. */
+:where(.gsm-hoshidicts-glossary-content) [data-sc-class~="tag"] {
+  display: inline-block;
+  line-height: 1.2;
+}
+
 /* Design → Definitions → Compact glossaries (`glossaryLayoutMode`) puts a
  * definition's glosses on one line, separated by a grey bar. These are
  * Yomitan's :root[data-glossary-layout-mode^=compact] rules
