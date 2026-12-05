@@ -44,6 +44,14 @@ async function progressiveLookupCase() {
     await new Promise(resolve => setTimeout(resolve, 50));
     const wholeRender = harness.render();
 
+    const same = harness.driver.runLookup(harness.candidate);
+    harness.reply(harness.take("hd_lookup"), { dictionaryCount: 1, results: [head], partial: true });
+    await same;
+    const rendersBeforeSame = harness.renders.length;
+    harness.reply(harness.take("hd_lookup"), { dictionaryCount: 1, results: [head] });
+    await new Promise(resolve => setTimeout(resolve, 50));
+    const sameKept = harness.renders.length === rendersBeforeSame;
+
     const stale = harness.driver.runLookup(harness.candidate);
     harness.reply(harness.take("hd_lookup"), { dictionaryCount: 1, results: [head], partial: true });
     await stale;
@@ -58,6 +66,7 @@ async function progressiveLookupCase() {
         && firstRender?.kind === "terms" && firstRender.results.length === 1,
       "the whole list replaces the first reply's view as a replay": rest?.request.firstResults === undefined
         && wholeRender.results.length === 2 && wholeRender.context.preserveViewControls === true,
+      "a whole list no longer than the first reply keeps its view": sameKept,
       "the rest of a lookup the reader left never repaints": harness.render().results.length === 1
         && harness.take("hd_lookup") === null,
     };

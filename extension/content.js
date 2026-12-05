@@ -3805,6 +3805,14 @@
     }
     if (!requestCanRender(token, request.candidate, level)) return;
     request.partial = false;
+    // An exact lookup can keep no more results than its first reply did.
+    const shown = level.activeTermRender;
+    if (shown?.request === request && reply.generation === shown.generation
+        && termResults(reply, request).length === shown.results.length) {
+      shown.partial = false;
+      audio?.settleAutoplay(level, request);
+      return;
+    }
     // A Note draft keeps the first result until the form closes.
     if (level.noteEditing || level.pendingCustomAppends > 0) {
       level.deferredRefresh = request;
