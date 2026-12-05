@@ -4035,8 +4035,11 @@
           positionPopup();
         }));
         panel.appendChild(showMore);
-        function scheduleNextResult() {
-          windowRef.requestAnimationFrame(() => {
+        // The rest waits for the first entry to paint. A replay's popup is
+        // already showing, so its rest starts at once.
+        function scheduleNextResult(painted = false) {
+          const afterPaint = painted ? (run) => run() : (run) => windowRef.requestAnimationFrame(run);
+          afterPaint(() => {
             windowRef.setTimeout(() => runRenderAction(isCurrent, renderContext, () => {
               if (nextResultIndex >= results.length) return;
               const deadline = windowRef.performance.now() + 8;
@@ -4056,7 +4059,7 @@
             }), 0);
           });
         }
-        scheduleNextResult();
+        scheduleNextResult(renderContext.preserveViewControls === true);
       }
 
       currentSourceHighlight = {
