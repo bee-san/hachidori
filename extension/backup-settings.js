@@ -3,9 +3,29 @@
 import { formatAutomaticBackupAge } from "./backup-automatic.js";
 import { downloadBlob } from "./blob-download.js";
 
+// A settings-only file (#793): the saved settings Settings edits, without
+// dictionaries, personal entries, counts or marked words.
+export const SETTINGS_FILE_FORMAT = "hachidori-settings";
+
+export function settingsFile(options, createdAt) {
+  const { revision, packSettings, ...settings } = options;
+  return { format: SETTINGS_FILE_FORMAT, version: 1, createdAt, options: settings };
+}
+
+export function settingsFromFile(text) {
+  let value;
+  try { value = JSON.parse(text); } catch { value = null; }
+  if (value?.format !== SETTINGS_FILE_FORMAT || !value.options || typeof value.options !== "object"
+      || Array.isArray(value.options)) {
+    throw new Error("This is not a Hachidori settings file.");
+  }
+  return value.options;
+}
+
 export function createBackupSettingsController({
   document, send, download, listAutomatic = null, checkReady, setBusy, status, refresh,
   trackPreparation = () => {}, cancelPreparation = () => {}, browserName = "Chrome",
+  readSettings = null, writeSettings = null,
 }) {
   const element = id => document.getElementById(id);
   const window = document.defaultView;
@@ -19,6 +39,8 @@ export function createBackupSettingsController({
 
   function render() {
     element("backup-export").disabled = busy;
+    element("settings-export").disabled = busy;
+    element("settings-file").disabled = busy;
     element("backup-file").disabled = busy;
     element("backup-cancel").disabled = busy;
     element("backup-restore").disabled = busy || !prepared || !element("backup-confirm").checked;
@@ -236,6 +258,26 @@ export function createBackupSettingsController({
       } finally {
         window.URL.revokeObjectURL(blobUrl);
       }
+    });
+  });
+
+  element("settings-export").addEventListener("click", () => {
+    void run("Saving the settings file…", async () => {
+      const createdAt = new Date().toISOString();
+      const file = settingsFile(readSettings(), createdAt);
+      downloadBlob(document, new window.Blob([JSON.stringify(file, null, 2)], { type: "application/json" }),
+        `hachidori-settings-${createdAt.slice(0, 10)}.json`);
+      status("Settings file saved.", "ready", true);
+    });
+  });
+
+  element("settings-file").addEventListener("change", () => {
+    const file = element("settings-file").files?.[0];
+    element("settings-file").value = "";
+    if (!file) return;
+    void run("Importing settings…", async () => {
+      await writeSettings(settingsFromFile(await file.text()));
+      status("Settings imported. Dictionaries were not changed.", "ready", true);
     });
   });
 

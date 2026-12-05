@@ -59,6 +59,21 @@ request starts. The background retires delayed/retrying preparation requests;
 the engine queues token-scoped cleanup even behind another active mutation.
 Cleanup does not depend on the closed page receiving a preparation reply.
 
+## Settings only
+
+**Export settings** in the same section saves a small JSON file,
+`{ "format": "hachidori-settings", "version": 1, createdAt, options }`, for
+moving settings between browsers without dictionaries (#793). `options` is the
+saved settings Settings shows: the shared settings and those of the profile it
+edits, with Design, themes, Custom CSS, user scripts, keybinds, audio and Anki
+settings, including a configured AnkiConnect API key. It holds no dictionaries,
+personal entries, lookup counts, marked words, groups or a language pack's own
+settings. **Import settings** writes the file's options to the edited profile
+through the ordinary settings save: options this version does not know are
+skipped, ones the file lacks keep their current values, and dictionary selections
+the library does not have are reset. Dictionaries and the rest of the data are
+not changed.
+
 ## Automatic snapshots
 
 The service worker keeps the newest automatic snapshots in the browser profile
