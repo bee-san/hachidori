@@ -578,6 +578,9 @@
   // and stays until a lookup replaces it; see dismissPopups().
   let dock = null;
   let dockObserver = null;
+  // Hears where the shown child popups are, for the search page, whose
+  // switches lie over its frame where no popup can cover them (#808).
+  let childPopupsListener = null;
 
   let styleGeneration = -1;
   let styleRequest = null;
@@ -2213,6 +2216,12 @@
     level.popup.style.height = `${position.height}px`;
     // A new size, scale or toolbar edge can move the chooser's button.
     audio?.positionMenu(level);
+    if (level !== rootLevel) reportChildPopups();
+  }
+
+  function reportChildPopups() {
+    childPopupsListener?.(levels.slice(1).filter(level => !level.popup.hidden)
+      .map(level => level.popup.getBoundingClientRect()));
   }
 
   // The search page's root fills its results area, header on top like a
@@ -3167,6 +3176,7 @@
       level.view?.destroy();
       level.popup?.remove();
     }
+    reportChildPopups();
     // Removing a pane can uncover surviving fallback source paint.
     highlighter?.refresh();
     if (restoreFocus && focused && source?.isConnected) source.focus({ preventScroll: true });
@@ -5519,9 +5529,10 @@
     // The search page's clipboard monitor searches only lookup-worthy text, and
     // nothing while a Note is being written or saved (#639). Its echoed query
     // takes click lookups (#656), and runs keybind actions such as Add note on
-    // Enter (search.js).
+    // Enter (search.js). Its switches give way to child popups (#808).
     const reader = Object.freeze({ scanSelectedText, dock: dockResults, search, lookUpOnClick, isLookupWorthy,
-      holdsNote: () => hasProtectedNote(), act: runAction });
+      holdsNote: () => hasProtectedNote(), act: runAction,
+      onChildPopups: (listener) => { childPopupsListener = listener; } });
     globalThis.HDReaderReady = new Promise(resolve => {
       storageReady = () => { resolveStoredOptions(); resolve(reader); };
     });
