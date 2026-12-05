@@ -330,6 +330,16 @@ function withoutPersonalDictionary(reply, message) {
   return { ...reply, results };
 }
 
+// A reader's first request for a new lookup asks for only the results it
+// draws at once (#811). They are the head of the same full lookup, not a
+// lookup with a smaller maxResults: the engine orders equally ranked terms
+// differently under a smaller cap. `partial` tells the reader to ask for the rest.
+function firstResults(reply, message) {
+  const count = message.firstResults;
+  if (!Number.isInteger(count) || count < 1 || reply.results.length <= count) return reply;
+  return { ...reply, results: reply.results.slice(0, count), partial: true };
+}
+
 // Bee's rich kanji cards intentionally use term banks (including term-meta
 // character ranks) instead of Yomitan's flat native-kanji surface. Those
 // character ranks belong to the explicit clicked-kanji route, not word ranks
@@ -4273,8 +4283,8 @@ const HANDLERS = {
       lookupArguments(message),
     );
     throwIfEngineFailed("hdw_lookup");
-    const reply = withDefinitionTags(withoutPersonalDictionary(
-      withoutKanjiWordFrequencies(termLookupReply(json, "hdw_lookup")), message));
+    const reply = withDefinitionTags(firstResults(withoutPersonalDictionary(
+      withoutKanjiWordFrequencies(termLookupReply(json, "hdw_lookup")), message), message));
     return kanaRuby(message) ? withFurigana(reply) : reply;
   },
 
