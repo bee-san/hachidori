@@ -786,6 +786,36 @@ test("built-in and custom Anki buttons keep independent Template status, preflig
     .map(call => call.fields.request.templateId), ["sentence", "default"]);
 });
 
+// Issue #790: the kanji view's built-in button mines with the Template marked
+// for kanji, and word results keep the first Template.
+test("the kanji view's built-in Anki button mines with the kanji Template", async t => {
+  const calls = [];
+  const f = fixture(t, handlesBatches(async (type, fields = {}) => {
+    calls.push({ type, fields: structuredClone(fields) });
+    if (type === "hd_anki_status") return { available: true, configKey: "current" };
+    if (type === "hd_anki_preflight_batch") return { replies: fields.requests.map(() => ({ state: "addable", canAdd: true })) };
+    if (type === "hd_anki_submit") return { state: "added", noteId: 1, warnings: [] };
+    throw new Error(`Unexpected ${type}`);
+  }));
+  const base = globalThis.HDReaderOptions.DEFAULT_ANKI_TEMPLATE;
+  f.controller.update(globalThis.HDReaderOptions.normaliseOptions({
+    anki: { url: "http://127.0.0.1:8765", apiKey: "", templates: [
+      { ...base, id: "default", name: "Word", model: "Basic" },
+      { ...base, id: "kanji", name: "Kanji", model: "Kanji", deck: "Kanji", kanji: true },
+    ] },
+  }));
+  f.controller.bind([f.items[0]], { ...f.context, request: { kind: "kanji" } });
+  await until(() => f.items[0].add?.dataset.state === "ready");
+  f.items[0].add.click();
+  await until(() => f.items[0].add.dataset.state === "success");
+  f.controller.bind([f.items[1]], { ...f.context, owner: {}, request: { kind: "term" } });
+  await until(() => f.items[1].add?.dataset.state === "ready");
+  f.items[1].add.click();
+  await until(() => f.items[1].add.dataset.state === "success");
+  assert.deepEqual(calls.filter(call => call.type === "hd_anki_submit")
+    .map(call => call.fields.request.templateId), ["kanji", "default"]);
+});
+
 // Issue #488: the Default renderer shows one result's actions in the shared
 // lookup toolbar and names that result as the owner of its custom buttons.
 test("custom Anki buttons in a shared toolbar mine the item a renderer names as their owner", async t => {

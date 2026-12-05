@@ -652,6 +652,9 @@
     return {
       id: validIdentifier(source.id) ? source.id : fallbackId,
       name: validName ? source.name : fallbackName,
+      // The kanji view's built-in Anki button mines with the first Template
+      // marked `kanji` (#790); without one it uses the first Template.
+      ...(source.kanji === true ? { kanji: true } : {}),
       ...normaliseAnkiTemplateConfig(source),
     };
   }
@@ -677,7 +680,7 @@
       const projected = normaliseAnkiTemplateConfig(source);
       const carriesProjection = ANKI_TEMPLATE_CONFIG_KEYS.every(key => Object.hasOwn(source, key));
       if (carriesProjection && !sameAnkiTemplateConfig(projected, templates[0])) {
-        templates[0] = { id: templates[0].id, name: templates[0].name, ...projected };
+        templates[0] = { ...templates[0], ...projected };
       }
     } else {
       templates = [{ id: "default", name: "Default", ...normaliseAnkiTemplateConfig(source) }];
@@ -704,9 +707,9 @@
 
   function validAnkiTemplate(value, normalized) {
     if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-    const keys = new Set(["id", "name", ...ANKI_TEMPLATE_CONFIG_KEYS]);
+    const keys = new Set(["id", "name", "kanji", ...ANKI_TEMPLATE_CONFIG_KEYS]);
     if (Object.keys(value).some(key => !keys.has(key))
-        || value.id !== normalized.id || value.name !== normalized.name) return false;
+        || value.id !== normalized.id || value.name !== normalized.name || value.kanji !== normalized.kanji) return false;
     return ANKI_TEMPLATE_CONFIG_KEYS.every(key => {
       if (key === "fieldTemplates") return validAnkiTemplates(value.fieldTemplates)
         && JSON.stringify(value.fieldTemplates) === JSON.stringify(normalized.fieldTemplates);
