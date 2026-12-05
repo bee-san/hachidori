@@ -757,12 +757,14 @@ activation (#782), as in Yomitan. Whatever the lookup mode, key and Hover scan
 delay say, a tap on a word looks it up at once, a tap on the word already shown
 keeps its popup, and a tap on anything else dismisses the popups as a click
 does; a tap on a word in a popup's definitions opens its child as Child popups
-→ Click does. A tap is a primary touch pointer released within 10 CSS pixels of
-where it went down, with no second finger and no `pointercancel` (the browser
-taking the touch to scroll or zoom). The reader takes it from `pointerup`,
-which arrives even on pages that cancel their touch events. The mouse events
-and click a browser derives from the tap come after it and would cancel the
-lookup as a press on text and dismiss it as a click, so the page's mouse
+→ Click does. A tap is a primary touch pointer released within 10 pixels on
+screen of where it went down, with no second finger and no `pointercancel` (the
+browser taking the touch to scroll or zoom). The distance is CSS pixels times
+the pinch-zoom scale: a phone shows a page with no viewport tag zoomed out, and
+there a finger's few pixels of wobble span many CSS pixels (#809). The reader
+takes it from `pointerup`, which arrives even on pages that cancel their touch
+events. The mouse events and click a browser derives from the tap come after it
+and would cancel the lookup as a press on text and dismiss it as a click, so the page's mouse
 handlers ignore input while the latest pointer is a finger; a mouse's next
 `pointermove` gives them back. A tap in a text field focuses it for typing and
 looks nothing up. A long press still selects text natively: a press that leaves

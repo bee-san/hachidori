@@ -4758,7 +4758,9 @@
   // the mouse handlers leave a finger's input to these. Pointer events arrive
   // even on a page that cancels its touch events. A finger that travels pans,
   // a second finger pinches, and a long press that selects text leaves the
-  // selection lookup to read it.
+  // selection lookup to read it. Travel is measured on screen: a phone shows a
+  // page with no viewport tag zoomed out, where a finger's wobble spans many
+  // CSS pixels (#809).
   const TAP_SLOP_PX = 10;
 
   function onPointerDown(event) {
@@ -4782,7 +4784,8 @@
   }
 
   function tapTravelled(event, tap) {
-    return Math.hypot(event.clientX - tap.x, event.clientY - tap.y) > TAP_SLOP_PX;
+    const travel = Math.hypot(event.clientX - tap.x, event.clientY - tap.y);
+    return travel * globalThis.visualViewport.scale > TAP_SLOP_PX;
   }
 
   function onPointerUp(event) {
