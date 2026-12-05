@@ -570,8 +570,7 @@ function mergeLegacyCustomLinks(currentButtons, links) {
 
 function mergeLegacyAnki(current, legacy) {
   const first = {
-    id: current.templates[0].id,
-    name: current.templates[0].name,
+    ...current.templates[0],
     ...Object.fromEntries(ANKI_TEMPLATE_CONFIG_KEYS.map(key => [key, legacy[key]])),
   };
   return {

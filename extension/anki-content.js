@@ -344,7 +344,7 @@
   }) {
     const owners = new Map(), bound = new WeakMap();
     let enabled = false, settingsKey = "", checks = Promise.resolve();
-    let primaryTemplateId = "default";
+    let primaryTemplateId = "default", kanjiTemplateId = "default";
     let templateIds = new Set(["default"]);
     let customButtonTemplates = new Map();
     const live = group => enabled && owners.get(group.owner) === group && !group.popup.hidden && group.isCurrent();
@@ -774,7 +774,8 @@
           item,
           binding: item.actions,
           custom: false,
-          templateId: primaryTemplateId,
+          // The kanji view mines with the Template marked for kanji (#790).
+          templateId: group.request?.kind === "kanji" ? kanjiTemplateId : primaryTemplateId,
           label: "Anki",
         });
         // A renderer that shows one entry's actions in a shared toolbar names
@@ -867,6 +868,7 @@
         if (key === settingsKey) return;
         settingsKey = key;
         primaryTemplateId = anki.templates[0].id;
+        kanjiTemplateId = (anki.templates.find(template => template.kanji) ?? anki.templates[0]).id;
         templateIds = new Set(anki.templates.map(template => template.id));
         customButtonTemplates = new Map(customButtons.filter(button => button.type === "anki")
           .map(button => [button.id, { templateId: button.templateId, label: button.label,
