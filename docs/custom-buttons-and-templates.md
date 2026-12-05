@@ -21,7 +21,10 @@ needing a custom button.
 
 The native kanji view also offers the built-in Anki action and custom Anki
 buttons. To use a separate kanji deck or note type, create a Kanji Template and
-choose it on a custom button under Design. Map its fields to `{character}`,
+switch on its **Use for kanji**: the kanji view's built-in Anki button then
+mines with it, while word results keep the first Template (#790). One Template
+at a time is the kanji Template; without one, the kanji view uses the first.
+A custom button can choose it too. Map its fields to `{character}`,
 `{onyomi}`, `{kunyomi}`, `{stroke-count}` and `{glossary}`. The glossary includes
 the displayed dictionaries' readings, meanings and details; the dedicated
 reading markers combine unique readings in dictionary order. Kanji markers
@@ -137,7 +140,7 @@ anki: {
   url,
   apiKey,
   templates: [{
-    id, name, deck, model, tags, fields,
+    id, name, kanji?, deck, model, tags, fields,
     duplicateScope, duplicateBehavior,
     captureScreenshot, fieldTemplates
   }]
@@ -155,7 +158,8 @@ customButtons: [
 buttons. `action` is an id from `BUTTON_ACTIONS` in `reader-options.js`, the
 keybind actions whose scopes include the popup, and `argument` is normalised as
 a keybind's. `icon` is one of `BUTTON_ICONS`. `markers` maps a lower-case marker
-name to the one written in its place and is left out when empty.
+name to the one written in its place and is left out when empty. A Template
+stores `kanji: true` only while it is the kanji Template.
 
 Normalization performs both legacy migrations:
 
