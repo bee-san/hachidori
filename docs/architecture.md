@@ -1637,7 +1637,15 @@ Yomitan's defaults (text and position on, graph off); a hidden notation is not
 built. A string pattern such as `"LHL"`, which hoshidicts delivers beside a
 placeholder position of 0, is read with Yomitan's `isMoraPitchHigh` and
 `getDownstepPositions`, so it shows `[2]` like the integer form, in the badges,
-the headword's pitch and the Anki pitch markers alike. `reading [n]` stays in
+the headword's pitch and the Anki pitch markers alike. A pattern may also mark
+accent phrases (#810): `.` between phrases and a final `-` on a phrase that does
+not drop after its last mora, so 月雪花 is `LH.LH.LH`, いの一番 `HL.LHLL` and
+千載一遇 `LHHH-.LHHH-`. Each phrase is numbered within itself, as Daijirin and
+Shinmeikai do (`[2]-[2]-[2]`, `[1]-[2]`, `[0]-[0]`); a phrase boundary draws
+no downstep hook unless its phrase drops, the graph starts a new line at each
+phrase, and the first mora of each later phrase carries
+`data-accent-phrase-start`. A pattern with neither mark reads as before, and a
+pattern of more than one phrase has no group. `reading [n]` stays in
 every accent's tooltip and accessibility label. **Show pitch on the reading**
 draws the headword's pitch on its reading, not in its furigana (#606), which
 stays what it is with the pitch off: the reading follows the headword where
@@ -3779,6 +3787,12 @@ listener resumes it, and the same listener restarts a context Chrome suspends
 later, with the switch off too, so the video is never left silent. Another
 graph that already has the element leaves it alone, and the tab-capture path
 below records its lines.
+
+Firefox has no `MediaStreamTrackProcessor`. There, on YouTube only, whose media
+is not protected, the copy goes to a mono `ScriptProcessorNode` of 2,048 frames
+instead, connected to the destination so that it runs; each block is taken to
+end when it reaches the page. Netflix and Crunchyroll leave the video's sound
+alone in Firefox.
 
 The copy's blocks fill one `Float32Array` of 30 seconds at the context's rate,
 about 5.3 MB at 44.1 kHz, in the page's memory and nowhere else. Only playback

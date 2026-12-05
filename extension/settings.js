@@ -100,7 +100,8 @@ const {
   DEFINITION_BLUR_FREQUENCY_ORDERS, EXPERIMENTAL_FEATURES, WORD_HIGHLIGHT_STYLES, definitionBlurFrequencyDictionary,
   activationLabel, clampOption, frequencyModeOrder, hasCapability, normaliseCustomButtons, normaliseKanjiSelection, normaliseUserScripts,
   normaliseOptions, JAPANESE_PROFILE_ID, OPTION_REQUIREMENTS, languageDescriptor, optionRequirementMet,
-  hasProfiles, projectOptions, profileDescriptor, LANGUAGE_SELECTION_KEY, normaliseLanguageSelection, activeProfileId,
+  hasProfiles, projectOptions, projectStoredOptions, profileDescriptor, LANGUAGE_SELECTION_KEY, normaliseLanguageSelection,
+  activeProfileId,
   languagesEnabled, profilesEnabled, profileUsable, profiles: recordProfiles,
 } = globalThis.HDReaderOptions;
 const STATUS_POLL_MS = 1000;
@@ -389,9 +390,9 @@ function syncNavigationStatus(id) {
 }
 
 // `error` is the failure an error message describes, for the debug log.
-function setSectionStatus(id, message, tone, completed = false, error = null) {
+function setSectionStatus(id, message, tone, completed = false, error = null, detail = null) {
   const output = element(id);
-  setStatusOutput(output, message, tone, error);
+  setStatusOutput(output, message, tone, error, detail);
   if (completed && SECTION_STATUSES[id].section !== activeSection) unseenSectionCompletions.add(id);
   syncNavigationStatus(id);
 }
@@ -1200,6 +1201,15 @@ function updateBackupSettings() {
       }
     },
     setBusy(value) { backingUp = value; setControlsDisabled(importing); },
+    readSettings: () => savedOptions,
+    // A settings file replaces the edited profile's settings and the shared
+    // ones through the ordinary options write, which prunes selections (#793).
+    async writeSettings(options) {
+      const reply = await send("hd_options_write", { baseRevision: optionsRevision,
+        options: projectStoredOptions(options), ...profileFields() }, WORKER_TARGET);
+      if (reply.options) adoptOptions(reply.options);
+      if (!reply.ok) throw new Error(reply.error || "The settings could not be imported.");
+    },
     status: (message, tone, completed, error) => setSectionStatus("backup-status", message, tone, completed, error),
     async refresh() {
       const stored = await chrome.storage.local.get(["options", "dictionaryUpdates", CUSTOM_DICTIONARY_SOURCE_KEY]);

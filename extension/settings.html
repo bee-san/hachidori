@@ -1366,6 +1366,13 @@
                 <label class="anki-setting-col"><span class="field-label">Tags</span><input id="opt-anki-tags" type="text" spellcheck="false"><span class="field-hint">Separate tags with spaces.</span></label>
               </div>
             </div>
+            <div data-requires="characterView" data-character-label>
+              <label class="lookup-enable">
+                <span>Use for kanji</span>
+                <input id="opt-anki-template-kanji" type="checkbox" aria-describedby="anki-template-kanji-help">
+              </label>
+              <p id="anki-template-kanji-help" class="field-hint">The kanji view's built-in Anki button mines with this Template instead of the first, so kanji go to their own deck and note type. Map its fields to <code>{character}</code>, <code>{onyomi}</code>, <code>{kunyomi}</code>, <code>{stroke-count}</code> and <code>{glossary}</code>.</p>
+            </div>
             <div>
               <label class="lookup-enable">
                 <span>Screenshot page during card creation</span>
@@ -1501,6 +1508,16 @@
                 <p class="field-hint">Choose a Hachidori backup ZIP. You can review its contents before replacing anything.</p>
               </div>
               <label class="file-button"><span>Choose backup</span><input id="backup-file" type="file" accept=".zip,application/zip"></label>
+            </div>
+            <div class="setting-row">
+              <div class="setting-text">
+                <h2>Settings only</h2>
+                <p class="field-hint">Moves saved settings, themes, Custom CSS and user scripts to another browser without dictionaries. Importing replaces this page’s settings and keeps dictionaries, personal entries and lookup counts. The file includes your AnkiConnect API key, if configured.</p>
+              </div>
+              <div class="backup-buttons">
+                <button id="settings-export" class="ghost" type="button">Export settings</button>
+                <label class="file-button"><span>Import settings</span><input id="settings-file" type="file" accept=".json,application/json"></label>
+              </div>
             </div>
           </div>
           <fieldset id="automatic-backups" class="lookup-group">

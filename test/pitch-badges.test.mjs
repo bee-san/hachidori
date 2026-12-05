@@ -126,6 +126,35 @@ test("a dictionary's accents share one group and a string pattern reads as its d
     .map(mora => `${mora.dataset.pitchLevel}:${mora.dataset.pitchTransition ?? ""}`), ["low:rise", "high:drop"]);
 });
 
+test("an accent-phrase pattern numbers each phrase and draws no drop at a phrase ending in - (#810)", t => {
+  const f = fixture(t);
+  const render = (expression, reading, pattern) => f.render(result(expression, reading,
+    [pitch("NHK", entry(0, pattern))]), { showPitchAccentGraph: true })[0].querySelector(".pronunciation");
+  const notation = node => node.querySelector(".pronunciation-downstep-notation").textContent;
+  const line = node => node.querySelector(".pronunciation-graph-line").getAttribute("d");
+  // 月雪花 ツキ・ユキ・ハナ: each phrase drops after its second mora.
+  const tsuki = render("月雪花", "つきゆきはな", "LH.LH.LH");
+  assert.equal(notation(tsuki), "[2]-[2]-[2]");
+  assert.equal(tsuki.title, "NHK: つきゆきはな [2]-[2]-[2]");
+  assert.deepEqual(levels(tsuki), ["つ:low>high", "き:high>low", "ゆ:low>high", "き:high>low", "は:low>high",
+    "な:high>low"]);
+  assert.deepEqual([...tsuki.querySelectorAll("[data-accent-phrase-start]")].map(mora => mora.dataset.position),
+    ["2", "4"]);
+  assert.equal(line(tsuki), "M25 75 L75 25 M125 75 L175 25 M225 75 L275 25");
+  assert.equal(tsuki.dataset.pitchCategory, undefined);
+  // いの一番 イノ・イチバン [1]-[2].
+  assert.equal(notation(render("いの一番", "いのいちばん", "HL.LHLL")), "[1]-[2]");
+  // 千載一遇 センザイ・イチグー [0]-[0]: no downstep at the phrase boundary or after.
+  const senzai = render("千載一遇", "せんざいいちぐう", "LHHH-.LHHH-");
+  assert.equal(notation(senzai), "[0]-[0]");
+  assert.deepEqual(levels(senzai).slice(2, 5), ["ざ:high>high", "い:high>high", "い:low>high"]);
+  assert.equal(levels(senzai).at(-1), "う:high>high");
+  assert.equal(senzai.querySelectorAll(".pronunciation-graph-dot-downstep1").length, 0);
+  // One phrase ending in - is heiban.
+  render("自然", "しぜん", "LHH-");
+  assert.equal(f.popup.querySelector(".gsm-hoshidicts-expression").dataset.pitchCategory, "heiban");
+});
+
 test("the overline reading pitch style draws the headword's pitch with the pronunciation list's Yomitan text", t => {
   const f = fixture(t);
   const [group] = f.render(result("食べる", "たべる", [pitch("NHK", 2)]), { pitchAccentFuriganaStyle: "overline" });

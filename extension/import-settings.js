@@ -45,8 +45,8 @@ let importedTitles = [];
 // Each pack's recommended dictionaries, from its vendored language.json.
 const recommendedLinks = new Map();
 
-function setImportState(message, tone, error = null) {
-  setSectionStatus("import-state", message, tone, tone === "ready", error);
+function setImportState(message, tone, error = null, detail = null) {
+  setSectionStatus("import-state", message, tone, tone === "ready", error, detail);
 }
 
 function clearImportResults() {
@@ -470,13 +470,16 @@ function renderRecommendedInstallation() {
     }));
   }
   for (const entry of run.entries) importProgressView().update(entry.sourceId, installEntryState(entry));
-  const failedCount = run.entries.filter(entry => entry.phase === "failed").length;
+  // Each failed source's reason goes with the summary into the debug log.
+  const failures = run.entries.filter(entry => entry.phase === "failed").map(entry =>
+    `${RECOMMENDED_DICTIONARIES.find(source => source.sourceId === entry.sourceId)?.name ?? entry.sourceId}: ${entry.error}`);
+  const failedCount = failures.length;
   const complete = run.entries.filter(entry => ["installed", "already-installed", "failed"].includes(entry.phase)).length;
   const total = run.entries.length;
   const label = total === 1 ? "recommended dictionary" : "recommended dictionaries";
   if (run.finished) {
     setImportState(`Finished ${total} of ${total} ${label} — ${total - failedCount} imported, ${failedCount} failed.`,
-      failedCount ? "error" : "ready");
+      failedCount ? "error" : "ready", null, failures.join("\n"));
     if (wasInstalling) void reloadDictionaries().then(refreshStatus);
   } else {
     setImportState(`Installing recommended dictionaries — ${complete} of ${total} complete. You can close this page.`, "busy");

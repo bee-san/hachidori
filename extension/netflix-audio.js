@@ -10,7 +10,8 @@
 // as played at 1×, so that a line the viewer has just heard can be cut out by
 // its cue's media time without replaying it or capturing the tab. The video's
 // sound goes through a Web Audio graph in the page: on to the speakers as
-// before, and as a mono copy to a MediaStreamTrackProcessor. Chrome gives Web
+// before, and as a mono copy to a MediaStreamTrackProcessor (on YouTube in
+// Firefox, which has none, to a ScriptProcessorNode). Chrome gives Web
 // Audio the element's decoded sound, protected (EME) playback included, where
 // captureStream() refuses it. An element cannot leave the graph it has joined,
 // so once routed the video plays through this one until the page reloads. The
@@ -30,6 +31,9 @@
   // The processor's queue in 10 ms blocks, so that a busy page drops nothing
   // (in Chrome 152 a queue of 10 lost 502 ms of a 600 ms stall; 100 lost none).
   const QUEUE_BLOCKS = 100;
+  // Without a track processor (Firefox), a ScriptProcessorNode hands the copy
+  // to the page in blocks of this many frames.
+  const SCRIPT_FRAMES = 2048;
   const HAVE_FUTURE_DATA = 3;
   const MEDIA_EVENTS = ["loadedmetadata", "canplay", "play", "playing", "pause", "waiting", "seeking", "seeked",
     "ratechange", "ended"];
@@ -65,10 +69,13 @@
   }
 
   // `video()` is the watch page's <video> and `movie()` its movie ID, or null
-  // off a watch page.
+  // off a watch page. `scriptCopy` lets a browser without a track processor
+  // (Firefox) read the copy with a ScriptProcessorNode; only YouTube, whose
+  // media is not protected, asks for it.
   function createLineAudio(window, {
     video: currentVideo,
     movie: currentMovie,
+    scriptCopy = false,
     now = () => window.performance.timeOrigin + window.performance.now(),
   }) {
     let wanted = false;
@@ -77,7 +84,7 @@
     const sources = new WeakMap();
     const refused = new WeakSet();
     let joined = false;
-    // The element being kept, and its copy: { source, sink, track, reader }.
+    // The element being kept, and its copy: { source, sink, close }.
     let routed = null;
     let branch = null;
     let ring = null;
@@ -161,11 +168,10 @@
 
     function closeBranch() {
       if (branch === null) return;
-      const { source, sink, track, reader } = branch;
+      const { source, sink, close } = branch;
       branch = null;
       closeOpen();
-      reader.cancel().catch(() => {});
-      track.stop();
+      close();
       try {
         source.disconnect(sink);
       } catch {
@@ -226,14 +232,49 @@
       if (routed !== element || branch === null) {
         closeBranch();
         routed = element;
-        const sink = new window.MediaStreamAudioDestinationNode(context, { channelCount: 1 });
-        source.connect(sink);
-        const [track] = sink.stream.getAudioTracks();
-        const reader = new window.MediaStreamTrackProcessor({ track, maxBufferSize: QUEUE_BLOCKS }).readable.getReader();
-        branch = { source, sink, track, reader };
-        void pump(branch);
+        branch = typeof window.MediaStreamTrackProcessor === "function" ? trackBranch(source) : scriptBranch(source);
       }
       update(type);
+    }
+
+    // The copy as a mono track that a track processor reads.
+    function trackBranch(source) {
+      const sink = new window.MediaStreamAudioDestinationNode(context, { channelCount: 1 });
+      source.connect(sink);
+      const [track] = sink.stream.getAudioTracks();
+      const reader = new window.MediaStreamTrackProcessor({ track, maxBufferSize: QUEUE_BLOCKS }).readable.getReader();
+      const current = { source, sink, reader, close() {
+        reader.cancel().catch(() => {});
+        track.stop();
+      } };
+      void pump(current);
+      return current;
+    }
+
+    // The copy in Firefox: a mono ScriptProcessorNode hands each block to the
+    // page as it fills, so a block ends about when it arrives. It runs only
+    // while connected to the destination, and adds silence there.
+    function scriptBranch(source) {
+      const sink = context.createScriptProcessor(SCRIPT_FRAMES, 1, 1);
+      const current = { source, sink, close() {
+        sink.onaudioprocess = null;
+        sink.disconnect();
+      } };
+      sink.onaudioprocess = event => {
+        if (branch !== current) return;
+        const input = event.inputBuffer;
+        const samples = new Float32Array(input.length);
+        input.copyFromChannel(samples, 0);
+        const rawMs = now() - input.duration * 1000 - window.performance.timeOrigin;
+        place({ timestamp: rawMs * 1000, numberOfFrames: samples.length, numberOfChannels: 1,
+          sampleRate: input.sampleRate,
+          copyTo(target, { frameOffset = 0, frameCount = samples.length }) {
+            target.set(samples.subarray(frameOffset, frameOffset + frameCount));
+          } });
+      };
+      source.connect(sink);
+      sink.connect(context.destination);
+      return current;
     }
 
     function onMedia(event) {
@@ -361,9 +402,9 @@
       // The switch: keep the video's sound, or stop and free what was kept.
       // The video keeps playing through the graph once it has joined it.
       start() {
-        // Without a MediaStreamTrackProcessor (Firefox) nothing can read the
-        // copy, so the video's sound is left alone.
-        wanted = typeof window.MediaStreamTrackProcessor === "function";
+        // Without a MediaStreamTrackProcessor (Firefox) only a site that
+        // allows a ScriptProcessorNode copy routes the video's sound.
+        wanted = scriptCopy || typeof window.MediaStreamTrackProcessor === "function";
         attach();
       },
       stop() {

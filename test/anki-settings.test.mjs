@@ -707,6 +707,33 @@ test("Set built-in moves the selected Template first and updates its badge", asy
   assert.equal(setBuiltin.disabled, true);
 });
 
+// Issue #790: one Template at a time is the kanji view's, and editing it keeps the mark.
+test("Use for kanji marks only the selected Template and survives its edits", async t => {
+  const f = templateFixture(t);
+  f.controller.render();
+  await tick();
+  f.el("anki-template-next").click();
+  await tick();
+  const kanji = f.el("opt-anki-template-kanji");
+  assert.equal(kanji.checked, false);
+  kanji.checked = true;
+  kanji.dispatchEvent(new f.window.Event("change", { bubbles: true }));
+  assert.deepEqual(f.read().templates.map(template => template.kanji), [undefined, true]);
+  assert.deepEqual([...f.el("anki-template-pills").querySelectorAll(".anki-template-pill")]
+    .map(pill => [...pill.querySelectorAll(".anki-template-pill-badge")].map(badge => badge.textContent)),
+  [["Built-in"], ["Kanji"]]);
+  f.el("opt-anki-tags").value = "kanji";
+  f.el("opt-anki-tags").dispatchEvent(new f.window.Event("change", { bubbles: true }));
+  assert.equal(f.read().templates[1].kanji, true);
+
+  f.el("anki-template-previous").click();
+  await tick();
+  assert.equal(kanji.checked, false);
+  kanji.checked = true;
+  kanji.dispatchEvent(new f.window.Event("change", { bubbles: true }));
+  assert.deepEqual(f.read().templates.map(template => template.kanji), [true, undefined]);
+});
+
 test("Template manager edits the selected mapping while connection settings remain shared", async t => {
   const f = templateFixture(t);
   f.controller.render();

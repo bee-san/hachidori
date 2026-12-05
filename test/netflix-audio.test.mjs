@@ -23,7 +23,8 @@ const settle = () => new Promise(done => { setImmediate(done); });
 // that hands the element's sound to a track processor in 10 ms blocks at
 // 1 kHz, and the clock both read. Blocks arrive `latency` ms after they end,
 // and every ninth is stamped 9 ms late, as Chrome 152 does.
-function playback(t, { contextState = "running", allowed = true, taken = false, latency = 15, processor = true } = {}) {
+function playback(t, { contextState = "running", allowed = true, taken = false, latency = 15, processor = true,
+  scriptCopy = false } = {}) {
   const dom = new JSDOM(`<!doctype html><div class="watch-video"><video></video></div>`,
     { url: `https://www.netflix.com/watch/${MOVIE}` });
   t.after(() => dom.window.close());
@@ -39,7 +40,8 @@ function playback(t, { contextState = "running", allowed = true, taken = false, 
   for (const key of Object.keys(state)) {
     Object.defineProperty(video, key, { configurable: true, get: () => state[key], set: value => { state[key] = value; } });
   }
-  const record = { contexts: [], sources: [], sinks: [], stoppedTracks: 0, cancelledReaders: 0, closed: 0, queue: null };
+  const record = { contexts: [], sources: [], sinks: [], scripts: [], stoppedTracks: 0, cancelledReaders: 0, closed: 0,
+    queue: null };
   const env = { allowed, movie: MOVIE };
   let queue = [];
   let wake = null;
@@ -64,6 +66,13 @@ function playback(t, { contextState = "running", allowed = true, taken = false, 
       record.sources.push(source);
       return source;
     }
+    // Firefox's copy: a block's samples reach `onaudioprocess` as it arrives.
+    createScriptProcessor(frames, inputs, outputs) {
+      const node = { options: [frames, inputs, outputs], onaudioprocess: null, connected: new Set(),
+        connect(target) { this.connected.add(target); return target; }, disconnect() { this.connected.clear(); } };
+      record.scripts.push(node);
+      return node;
+    }
   }
   class MediaStreamAudioDestinationNode {
     constructor(context, options) {
@@ -85,7 +94,7 @@ function playback(t, { contextState = "running", allowed = true, taken = false, 
   const host = { document: window.document, performance: { timeOrigin: TIME_ORIGIN }, AudioContext,
     MediaStreamAudioDestinationNode, ...(processor ? { MediaStreamTrackProcessor } : {}), setTimeout, clearTimeout,
     addEventListener: window.addEventListener.bind(window), removeEventListener: window.removeEventListener.bind(window) };
-  const lineAudio = createLineAudio(host, { video: () => video, movie: () => env.movie, now: () => now });
+  const lineAudio = createLineAudio(host, { video: () => video, movie: () => env.movie, now: () => now, scriptCopy });
 
   // The element's sound: its media ramp while it plays, silence otherwise.
   let renderedTo = now;
@@ -106,7 +115,16 @@ function playback(t, { contextState = "running", allowed = true, taken = false, 
   async function deliver() {
     while (pending.length && pending[0].at <= now) {
       const { value } = pending.shift();
-      if (wake) {
+      const script = record.scripts.at(-1);
+      if (!processor) {
+        const samples = new Float32Array(value.numberOfFrames);
+        value.copyTo(samples, {});
+        script?.onaudioprocess?.({ inputBuffer: { length: samples.length, sampleRate: RATE,
+          duration: samples.length / RATE, copyFromChannel: (target, channel) => {
+            assert.equal(channel, 0);
+            target.set(samples);
+          } } });
+      } else if (wake) {
         const resume = wake;
         wake = null;
         resume({ done: false, value });
@@ -273,7 +291,7 @@ test("the buffer waits for Chrome to let the page start audio, and the switch fr
   assert.equal(owned.record.sinks.length, 0);
 });
 
-test("without a track processor, as in Firefox, the video's sound is left alone", async t => {
+test("without a track processor, as for Netflix in Firefox, the video's sound is left alone", async t => {
   const f = playback(t, { processor: false });
   f.lineAudio.start();
   await f.play();
@@ -281,6 +299,23 @@ test("without a track processor, as in Firefox, the video's sound is left alone"
   assert.deepEqual({ contexts: f.record.contexts.length, sources: f.record.sources.length }, { contexts: 0, sources: 0 });
   assert.equal(f.lineAudio.ready(), false);
   assert.equal(f.lineAudio.covers(MOVIE, 0, 800), false);
+});
+
+test("YouTube in Firefox keeps the line through a ScriptProcessorNode", async t => {
+  const f = playback(t, { processor: false, scriptCopy: true, latency: 0 });
+  f.lineAudio.start();
+  assert.equal(f.lineAudio.ready(), true);
+  const [script] = f.record.scripts;
+  assert.deepEqual(script.options, [2048, 1, 1], "Web Audio mixes the copy to mono");
+  assert.deepEqual([...script.connected].map(node => node.node), ["destination"], "it runs only while connected");
+  await f.play();
+  await f.advance(3000);
+  const clip = f.lineAudio.clip(MOVIE, 1000, 2000);
+  assert.equal(clip.samples.length, 1000);
+  assert.equal(f.matching(clip, 1000), 1000, "a block ends when it arrives");
+  f.lineAudio.stop();
+  assert.equal(script.onaudioprocess, null);
+  assert.equal(script.connected.size, 0);
 });
 
 test("settled waits for what has played until now to arrive", async t => {

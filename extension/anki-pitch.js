@@ -10,8 +10,11 @@ import { escapeAnkiHtml as escape } from "./anki-templates.js";
 // Jidoujisho graph (_pitchValueToPattJJ) repeats a pattern's last level when
 // the dictionary gives no particle.
 function particleLevel(positions, moraCount, kana) {
-  const { isMoraPitchHigh } = globalThis.HDGlossary;
-  if (kana && typeof positions === "string") return positions[moraCount] ?? positions.at(-1);
+  const { isMoraPitchHigh, pitchAccentLevels } = globalThis.HDGlossary;
+  if (kana && typeof positions === "string") {
+    const levels = pitchAccentLevels(positions);
+    return levels[moraCount] ?? levels.at(-1);
+  }
   return isMoraPitchHigh(moraCount, positions) ? "H" : "L";
 }
 

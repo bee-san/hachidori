@@ -471,6 +471,64 @@ describe("search page", () => {
       JSON.stringify(evidence));
   });
 
+  // search.html draws its switches over the frame, so a child popup opened
+  // above its word in a short window would lie under them (#808). They give
+  // way while one covers their place, and come back once it closes.
+  step("a child popup over the search page's switches", async () => {
+    const fixture = nestedLinksFixture();
+    await installMediaArchive(page, fixture.archive);
+    const tab = await browser.newPage();
+    tab.on("pageerror", e => diagnostics.push(`[search] pageerror: ${e.message}`));
+    let evidence;
+    try {
+      await writeOptions({ lookupMode: "activationSticky", searchClickLookup: true, popupHeightPx: 300 });
+      await tab.setViewport({ width: 800, height: 400 });
+      await tab.goto(searchUrl(), { waitUntil: "load" });
+      const frame = await searchFrame(tab);
+      await frame.waitForFunction(() => !document.getElementById("search-submit").disabled,
+        { polling: 100, timeout: 15_000 });
+      const popup = await popupReader(tab, 0, frameUrl());
+      const child = await popupReader(tab, 1, frameUrl());
+      await searchFor(tab, fixture.query);
+      const searched = await popup.waitForVisible(15_000, state => state.plain.includes("A linked definition."));
+      const hit = await popup.definitionTextRect(fixture.child);
+      await tab.mouse.click(hit.rect.x + hit.rect.width / 2, hit.rect.y + hit.rect.height / 2);
+      const opened = await child.waitForVisible(15_000, state => state.plain.includes("The referenced entry."));
+      // What lies at the switch's centre: in search.html, and in the frame,
+      // where the switch's copy is invisible and a popup is its host.
+      const atSwitch = async () => {
+        const place = await tab.evaluate(() => {
+          const label = document.getElementById("search-clipboard").closest("label");
+          const { x, y, width, height } = label.getBoundingClientRect();
+          return { x: x + width / 2, y: y + height / 2, shown: getComputedStyle(label).visibility === "visible" };
+        });
+        const popupThere = await frame.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.localName
+          === "hachidori-host", place);
+        return { shown: place.shown, popupThere };
+      };
+      await tab.waitForFunction(() => getComputedStyle(document.getElementById("search-clipboard")).visibility === "hidden",
+        { polling: 100, timeout: 5_000 }).catch(() => {});
+      const covered = await atSwitch();
+      await screenshot(tab, "search-child-over-switches");
+      await tab.keyboard.press("Escape");
+      const closed = await child.waitForHidden();
+      await tab.waitForFunction(() => getComputedStyle(document.getElementById("search-clipboard")).visibility === "visible",
+        { polling: 100, timeout: 5_000 }).catch(() => {});
+      evidence = { searched: searched !== null, opened: opened !== null, covered, closed, uncovered: await atSwitch() };
+    } finally {
+      await writeOptions({ searchClickLookup: false, lookupMode: originalOptions.lookupMode ?? "hover",
+        popupHeightPx: originalOptions.popupHeightPx ?? 420 });
+      const removed = await page.evaluate(title => chrome.runtime.sendMessage({
+        target: "hoshidicts-offscreen", type: "hd_remove", title }), fixture.title);
+      if (!removed.ok) throw new Error(removed.error);
+      await tab.close();
+    }
+    check("a child popup that covers the search page's switches hides them until it closes",
+      evidence.searched && evidence.opened && evidence.covered.popupThere && !evidence.covered.shown
+        && evidence.closed && !evidence.uncovered.popupThere && evidence.uncovered.shown,
+      JSON.stringify(evidence));
+  });
+
   // The Anki Template switch (#656), where Yomitan's search page has its
   // profile switch: it chooses the Template the built-in Anki button uses, as
   // Settings → Anki → Set built-in does. It is search.html's, over an

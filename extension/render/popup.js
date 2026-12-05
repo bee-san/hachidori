@@ -163,6 +163,10 @@
         if (options.popupThemeVariant && options.popupThemeVariant !== "auto") {
           host.dataset.hoshidictsThemeVariant = options.popupThemeVariant;
         } else delete host.dataset.hoshidictsThemeVariant;
+        // An opaque popup repaints its background under the scrolling results
+        // (reader.css) so Chromium can keep subpixel text there (#784).
+        if (options.popupOpacityPercent >= 100) host.dataset.hoshidictsOpaque = "on";
+        else delete host.dataset.hoshidictsOpaque;
         for (const [key, variable, unit] of [
           ["popupOpacityPercent", "opacity", "%"], ["popupWidthPx", "width", "px"], ["popupHeightPx", "height", "px"],
           ["popupScalePercent", "scale", "%"],
