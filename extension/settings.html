@@ -1502,6 +1502,16 @@
               </div>
               <label class="file-button"><span>Choose backup</span><input id="backup-file" type="file" accept=".zip,application/zip"></label>
             </div>
+            <div class="setting-row">
+              <div class="setting-text">
+                <h2>Settings only</h2>
+                <p class="field-hint">Moves saved settings, themes, Custom CSS and user scripts to another browser without dictionaries. Importing replaces this page’s settings and keeps dictionaries, personal entries and lookup counts. The file includes your AnkiConnect API key, if configured.</p>
+              </div>
+              <div class="backup-buttons">
+                <button id="settings-export" class="ghost" type="button">Export settings</button>
+                <label class="file-button"><span>Import settings</span><input id="settings-file" type="file" accept=".json,application/json"></label>
+              </div>
+            </div>
           </div>
           <fieldset id="automatic-backups" class="lookup-group">
             <legend>Automatic backups</legend>

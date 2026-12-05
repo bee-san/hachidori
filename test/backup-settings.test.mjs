@@ -13,7 +13,7 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
 function fixture(t, { chromeDownloads = true, automaticReply = null } = {}) {
   const dom = new JSDOM(readFileSync(new URL("../extension/settings.html", import.meta.url), "utf8"));
   const { window } = dom;
-  const sent = [], statuses = [], revoked = [], tracked = [], cancelled = [], intervals = [], clearedIntervals = [];
+  const sent = [], statuses = [], revoked = [], tracked = [], cancelled = [], intervals = [], clearedIntervals = [], written = [];
   let blocked = false, downloads = 0;
   window.URL.createObjectURL = () => "blob:selected-backup";
   window.URL.revokeObjectURL = url => revoked.push(url);
@@ -37,6 +37,8 @@ function fixture(t, { chromeDownloads = true, automaticReply = null } = {}) {
     checkReady() { if (blocked) throw new Error("Save your changes first"); },
     setBusy() {}, status: (...args) => statuses.push(args),
     refresh: async () => { throw new Error("refresh failed after commit"); },
+    readSettings: () => ({ revision: 9, packSettings: { script: "simplified" }, userScripts: [{ id: "s" }], popupTheme: "dark" }),
+    writeSettings: async options => { written.push(options); },
   });
   t.after(() => window.close());
   async function prepare(beforeReply = () => {}) {
@@ -51,7 +53,7 @@ function fixture(t, { chromeDownloads = true, automaticReply = null } = {}) {
       dictionaries: [{ title: "<b>private dictionary</b>", enabled: false }], customEntryCount: 2 });
     await tick();
   }
-  return { el, window, controller, sent, statuses, revoked, tracked, cancelled, intervals, clearedIntervals,
+  return { el, window, controller, sent, statuses, revoked, tracked, cancelled, intervals, clearedIntervals, written,
     prepare, block() { blocked = true; },
     get downloads() { return downloads; } };
 }
@@ -253,6 +255,30 @@ test("backup export remains available without Chrome downloads while preserving 
   f.window.URL.createObjectURL = () => "blob:selected-backup";
   await f.prepare();
   assert.equal(f.el("backup-preview").hidden, false);
+});
+
+test("settings export and import round-trip the saved settings without any backup request", async t => {
+  const f = fixture(t);
+  let saved;
+  f.window.URL.createObjectURL = value => { saved = value; return "blob:settings-file"; };
+  f.window.HTMLAnchorElement.prototype.click = function () { saved.download = this.download; };
+  f.el("settings-export").click();
+  await tick();
+  assert.match(saved.download, /^hachidori-settings-\d{4}-\d{2}-\d{2}\.json$/u);
+  const text = await saved.text();
+  const file = JSON.parse(text);
+  assert.equal(file.format, "hachidori-settings");
+  assert.deepEqual(file.options, { userScripts: [{ id: "s" }], popupTheme: "dark" });
+  for (const contents of ["not json", JSON.stringify({ format: "hachidori-backup", options: {} }), text]) {
+    Object.defineProperty(f.el("settings-file"), "files", { configurable: true,
+      value: [new f.window.File([contents], "settings.json")] });
+    f.el("settings-file").dispatchEvent(new f.window.Event("change"));
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+  assert.equal(f.statuses.filter(([message, tone]) => /not a Hachidori settings file/u.test(message) && tone === "error").length, 2);
+  assert.deepEqual(f.written, [file.options]);
+  assert.match(f.statuses.at(-1)[0], /Dictionaries were not changed/u);
+  assert.equal(f.sent.length, 0);
 });
 
 test("a failed archive release is retried before the next export and on leaving Settings", async t => {
