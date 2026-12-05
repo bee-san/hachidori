@@ -1383,6 +1383,7 @@ async function checkSourceFallback(settings, tab, popup) {
 // a phone would send after the tap.
 async function checkReaderTap(settings, tab, popup) {
   const original = await readSettingsControls(settings, ["opt-activation-key", "opt-lookup-sticky", "opt-scan-delay"]);
+  const viewport = tab.viewport();
   const cdp = await tab.createCDPSession();
   try {
     await editSettingsControls(settings, { "opt-activation-key": "Shift", "opt-lookup-sticky": true, "opt-scan-delay": "700" });
@@ -1424,9 +1425,9 @@ async function checkReaderTap(settings, tab, popup) {
       wobble > 10 && wobble < zoomed.width - 2 && wandered?.plain.includes("食べる") === true,
       JSON.stringify({ zoomed, wobble, wandered: wandered?.plain?.slice(0, 40) ?? null }));
   } finally {
-    await cdp.send("Emulation.clearDeviceMetricsOverride").catch(() => {});
     await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false }).catch(() => {});
     await cdp.detach().catch(() => {});
+    await tab.setViewport(viewport);
     await editSettingsControls(settings, original);
   }
 }
