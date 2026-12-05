@@ -671,7 +671,8 @@
     // stops keeping the video's sound and frees what it kept.
     function setLineAudio(enabled) {
       if (enabled === true) {
-        lineAudio ??= lineAudioApi.createLineAudio(window, { video: watchVideo, movie: playingMovie });
+        lineAudio ??= lineAudioApi.createLineAudio(window, { video: watchVideo, movie: playingMovie,
+          scriptCopy: site.scriptLineAudio === true });
         lineAudio.start();
       } else {
         lineAudio?.stop();
