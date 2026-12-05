@@ -2727,10 +2727,12 @@
         && requestCanRender(token, level.activeCandidate, level),
     };
     // The primary result's autoplay waits until its definitions are revealed,
-    // whichever tab or expansion binds.
+    // whichever tab or expansion binds, and a first reply's until the whole
+    // list replaces it.
     audio.bind(rendered.audioButtons, {
       ...context,
-      ...("lookupStats" in rendered ? { autoplayHeld: () => request?.blur?.autoplayHeld === true } : {}),
+      autoplayHeld: () => request?.partial === true
+        || ("lookupStats" in rendered && request?.blur?.autoplayHeld === true),
     });
     mining.bind(rendered.miningActions, { ...context, getRequest: result => {
       const candidate = level.activeCandidate;
@@ -3579,7 +3581,9 @@
   async function restoreTermRender(previous, focusTarget, level = rootLevel) {
     audio?.retire(level);
     mining?.retire(level);
-    if (previous.generation !== currentGeneration || !sameDictionaryContents(previous.dictionaries, dictionaries)) {
+    // A first reply's view returns with the whole list.
+    if (previous.request?.partial || previous.generation !== currentGeneration
+        || !sameDictionaryContents(previous.dictionaries, dictionaries)) {
       const restoring = executeViewRequest(previous.request, level, previous.viewport);
       const token = level.lookupToken;
       if (await restoring && token === level.lookupToken && level.currentViewRequest === previous.request) {
@@ -3728,6 +3732,10 @@
     return false;
   }
 
+  // The results a new lookup's first reply carries: the popup draws one
+  // before the rest.
+  const FIRST_REPLY_RESULTS = 1;
+
   async function executeTermRequest(request, level = rootLevel, replayOptions = null) {
     audio?.retire(level);
     mining?.retire(level);
@@ -3744,14 +3752,25 @@
       level.noteEditing = false;
     }
     level.view?.hideImagePreview();
-    let reply;
+    // A new lookup asks first for only the result its popup draws at once.
+    // A replay, or a lookup for a chosen dictionary tab, needs the whole list,
+    // and an exact lookup keeps only results that match it whole, which the
+    // first may not be.
+    const progressive = replayOptions === null && !request.selectedDictionaryTab
+      && !(request.exactSelection || request.candidate.linkAnchor);
+    let reply, whole = null;
     try {
       // The first hover pays for the popup host and the stylesheet fetch; run
       // them alongside the lookup instead of ahead of it.
       [, reply] = await Promise.all([
         ensureUi(),
-        sendRequest("hd_lookup", request.payload),
+        sendRequest("hd_lookup", progressive ? { ...request.payload, firstResults: FIRST_REPLY_RESULTS } : request.payload),
       ]);
+      if (reply.partial === true) {
+        // The engine finds the rest while the first result renders.
+        whole = sendRequest("hd_lookup", request.payload);
+        whole.catch(() => {});
+      }
     } catch (error) {
       return handleRequestFailure(request, token, error, level, replayOptions);
     }
@@ -3760,11 +3779,47 @@
     if (!requestCanRender(token, request.candidate, level)) {
       return;
     }
-    noteGeneration(reply.generation, level);
-    const results = (Array.isArray(reply.results) ? reply.results : [])
+    request.partial = whole !== null;
+    const rendered = renderTermReply(reply, request, token, level, replayOptions);
+    // The lookup counts as answered once its first result shows; the rest
+    // follows on its own.
+    if (rendered && whole) void completeTermRequest(request, token, level, whole);
+    return rendered;
+  }
+
+  // A word with many matches, such as a kana word that shares its reading
+  // with dozens, shows its first result as fast as a word with few. The whole
+  // list replaces it as a replay would once it has painted (#811). Its first
+  // result is the same, so the visit's count, blur and autoplay carry over.
+  async function completeTermRequest(request, token, level, whole) {
+    let reply;
+    try {
+      [reply] = await Promise.all([whole,
+        new Promise(resolve => window.requestAnimationFrame(() => window.setTimeout(resolve, 0)))]);
+    } catch (error) {
+      handleRequestFailure(request, token, error, level, { preserveViewControls: true });
+      return;
+    }
+    if (!requestCanRender(token, request.candidate, level)) return;
+    request.partial = false;
+    // A Note draft keeps the first result until the form closes.
+    if (hasProtectedNote(level.depth)) {
+      level.deferredRefresh = request;
+      return;
+    }
+    renderTermReply(reply, request, token, level, { preserveViewControls: true, painted: true });
+  }
+
+  function termResults(reply, request) {
+    return (Array.isArray(reply.results) ? reply.results : [])
       .filter((result) => result && result.term
         && (!(request.exactSelection || request.candidate.linkAnchor)
           || result.matched === request.payload.text));
+  }
+
+  function renderTermReply(reply, request, token, level, replayOptions) {
+    noteGeneration(reply.generation, level);
+    const results = termResults(reply, request);
     if (results.length === 0) {
       return handleTermMiss(request, reply.dictionaryCount, token, level, replayOptions);
     }

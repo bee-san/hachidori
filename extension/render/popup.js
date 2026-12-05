@@ -4035,8 +4035,10 @@
           positionPopup();
         }));
         panel.appendChild(showMore);
-        function scheduleNextResult() {
-          windowRef.requestAnimationFrame(() => {
+        // The rest waits for the first entry to paint, unless the popup has
+        // already painted this lookup's first reply (#811).
+        function scheduleNextResult(painted = false) {
+          const run = () => {
             windowRef.setTimeout(() => runRenderAction(isCurrent, renderContext, () => {
               if (nextResultIndex >= results.length) return;
               const deadline = windowRef.performance.now() + 8;
@@ -4054,9 +4056,10 @@
               }
               positionPopup();
             }), 0);
-          });
+          };
+          if (painted) run(); else windowRef.requestAnimationFrame(run);
         }
-        scheduleNextResult();
+        scheduleNextResult(renderContext.painted === true);
       }
 
       currentSourceHighlight = {

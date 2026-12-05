@@ -27,6 +27,53 @@ async function popupVisibilityCase() {
   }
 }
 
+// A new lookup draws its first reply's result, then the whole list in its
+// place once that has painted; an exact lookup asks for the whole list at once, and
+// a reply for a lookup the reader left is dropped (#811).
+async function progressiveLookupCase() {
+  const harness = await createHarness();
+  try {
+    const head = harness.term(harness.candidate.query);
+    const whole = [head, harness.term("other")];
+    const lookup = harness.driver.runLookup(harness.candidate);
+    const first = harness.take("hd_lookup");
+    harness.reply(first, { dictionaryCount: 1, results: [head], partial: true });
+    await lookup;
+    const firstRender = harness.render();
+    const rest = harness.take("hd_lookup");
+    harness.reply(rest, { dictionaryCount: 1, results: whole });
+    await new Promise(resolve => setTimeout(resolve, 50));
+    const wholeRender = harness.render();
+
+    const exact = harness.driver.runLookup({ ...harness.candidate, linkAnchor: true });
+    const exactRequest = harness.take("hd_lookup");
+    harness.reply(exactRequest, { dictionaryCount: 1, results: [head] });
+    await exact;
+    const exactWhole = exactRequest.request.firstResults === undefined && harness.take("hd_lookup") === null;
+
+    const stale = harness.driver.runLookup(harness.candidate);
+    harness.reply(harness.take("hd_lookup"), { dictionaryCount: 1, results: [head], partial: true });
+    await stale;
+    const staleRest = harness.take("hd_lookup");
+    const next = harness.driver.runLookup(harness.candidate);
+    harness.reply(staleRest, { dictionaryCount: 1, results: whole });
+    harness.reply(harness.take("hd_lookup"), { dictionaryCount: 1, results: [head] });
+    await next;
+    await new Promise(resolve => setTimeout(resolve, 50));
+    return {
+      "a new lookup asks first for the result its popup draws at once": first.request.firstResults === 1
+        && firstRender?.kind === "terms" && firstRender.results.length === 1,
+      "the whole list replaces the first reply's view as a replay": rest?.request.firstResults === undefined
+        && wholeRender.results.length === 2 && wholeRender.context.preserveViewControls === true,
+      "an exact lookup asks for the whole list at once": exactWhole,
+      "the rest of a lookup the reader left never repaints": harness.render().results.length === 1
+        && harness.take("hd_lookup") === null,
+    };
+  } finally {
+    harness.close();
+  }
+}
+
 async function kanjiNavigationCase() {
   const outcomes = {};
   const harness = await createHarness({ title: "Generic", kind: "kanji" });
@@ -528,6 +575,10 @@ describe("content script: popup", () => {
       noteContent?.renderFailure === true,
       JSON.stringify(noteContent?.renderFailure),
     );
+  });
+
+  test("progressive lookups", async () => {
+    for (const [name, passed] of Object.entries(await progressiveLookupCase())) check(name, passed, String(passed));
   });
 
   test("lookup failures", async () => {
