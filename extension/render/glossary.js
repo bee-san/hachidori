@@ -240,10 +240,40 @@
     return morae;
   }
 
+  // #810's accent-phrase notation: each phrase's H/L levels, "." between
+  // phrases and a final "-" on a phrase that does not drop after its last
+  // mora: 月雪花 LH.LH.LH, いの一番 HL.LHLL, 千載一遇 LHHH-.LHHH-. A pattern
+  // with neither mark is the plain form, one level per mora and optionally the
+  // particle's. Null for a pattern that is not in this notation.
+  const ACCENT_PHRASE_NOTATION = /^[HL]+-?(?:\.[HL]+-?)*$/u;
+  function accentPhrases(positions) {
+    if (typeof positions !== "string" || !/[.-]/u.test(positions) || !ACCENT_PHRASE_NOTATION.test(positions)) {
+      return null;
+    }
+    let start = 0;
+    return positions.split(".").map((phrase) => {
+      const levels = phrase.replace("-", "");
+      const value = { start, levels, heiban: phrase.endsWith("-") };
+      start += levels.length;
+      return value;
+    });
+  }
+
+  // A pattern as one level per mora and then the particle's: an accent-phrase
+  // pattern's particle is high after a final "-" and low otherwise.
+  function pitchAccentLevels(positions) {
+    const phrases = accentPhrases(positions);
+    if (phrases === null) return positions;
+    return phrases.map(({ levels }) => levels).join("") + (phrases.at(-1).heiban ? "H" : "L");
+  }
+
   // A downstep within the word, or a pattern giving each mora's level and
   // optionally the following particle's. moraCount null accepts any length.
   function isPitchForMorae(positions, moraCount) {
     if (typeof positions === "string") {
+      if (accentPhrases(positions) !== null) {
+        return moraCount === null || pitchAccentLevels(positions).length === moraCount + 1;
+      }
       return /^[HL]+$/u.test(positions)
         && (moraCount === null || (positions.length >= moraCount && positions.length <= moraCount + 1));
     }
@@ -256,11 +286,9 @@
       return null;
     }
 
-    const levels = morae.map((_, index) => isMoraPitchHigh(index, positions) ? "high" : "low");
-    const levelAfterWord = isMoraPitchHigh(morae.length, positions) ? "high" : "low";
     return morae.map((text, index) => {
-      const level = levels[index];
-      const nextLevel = levels[index + 1] || levelAfterWord;
+      const level = isMoraPitchHigh(index, positions) ? "high" : "low";
+      const nextLevel = isNextMoraPitchHigh(index, positions) ? "high" : "low";
       return {
         text,
         level,
@@ -275,13 +303,29 @@
   // string of H/L levels, one per mora and optionally the particle's.
   function isMoraPitchHigh(moraIndex, pitchPositions) {
     if (typeof pitchPositions === "string") {
-      return pitchPositions[moraIndex] === "H";
+      return pitchAccentLevels(pitchPositions)[moraIndex] === "H";
     }
     switch (pitchPositions) {
       case 0: return moraIndex > 0;
       case 1: return moraIndex < 1;
       default: return moraIndex > 0 && moraIndex < pitchPositions;
     }
+  }
+
+  // The level the pitch takes after a mora within its accent phrase: a
+  // phrase's last mora is followed by the next phrase's start, which is no
+  // downstep or rise of its own, so it is high only after a final "-".
+  function isNextMoraPitchHigh(moraIndex, pitchPositions) {
+    const phrase = accentPhrases(pitchPositions)?.find(({ start, levels }) => moraIndex === start + levels.length - 1);
+    return phrase ? phrase.heiban : isMoraPitchHigh(moraIndex + 1, pitchPositions);
+  }
+
+  // Each accent phrase's downstep counted within the phrase, as Daijirin and
+  // Shinmeikai number them (月雪花 2, 2, 2): 0 for one with a final "-" and no
+  // drop. Null for a pattern that is not in accent-phrase notation.
+  function accentPhraseDownsteps(positions) {
+    return accentPhrases(positions)?.map(({ levels, heiban }) =>
+      getDownstepPositions(levels + (heiban ? "H" : "L"))[0]) ?? null;
   }
 
   function getDownstepPositions(pitchString) {
@@ -304,10 +348,12 @@
     return typeof pitch?.pattern === "string" && pitch.pattern !== "" ? pitch.pattern : pitch?.position;
   }
 
-  // The [n] a pitch shows: the downstep mora, or each one for a pattern.
+  // The [n] a pitch shows: the downstep mora, or each one for a pattern, or
+  // each accent phrase's joined by "-".
   function pitchAccentDownstep(pitch) {
     const positions = pitchAccentPositions(pitch);
-    return String(typeof positions === "string" ? getDownstepPositions(positions) : positions);
+    if (typeof positions !== "string") return String(positions);
+    return accentPhraseDownsteps(positions)?.join("-") ?? String(getDownstepPositions(positions));
   }
 
   // The endings of the dictionary forms Yomitan's japanese-transforms.js
@@ -413,6 +459,7 @@
     const devoicePositionsSet = devoicePositions.length > 0 ? new Set(devoicePositions) : null;
     const container = documentRef.createElement("span");
     container.className = "pronunciation-text";
+    const phraseStarts = new Set(accentPhrases(pitchPositions)?.slice(1).map(({ start }) => start));
     for (let index = 0; index < morae.length; index += 1) {
       const next = index + 1;
       const mora = morae[index];
@@ -420,7 +467,8 @@
       mora1.className = "pronunciation-mora";
       mora1.dataset.position = `${index}`;
       mora1.dataset.pitch = isMoraPitchHigh(index, pitchPositions) ? "high" : "low";
-      mora1.dataset.pitchNext = isMoraPitchHigh(next, pitchPositions) ? "high" : "low";
+      mora1.dataset.pitchNext = isNextMoraPitchHigh(index, pitchPositions) ? "high" : "low";
+      if (phraseStarts.has(index)) mora1.dataset.accentPhraseStart = "true";
 
       const characterNodes = [];
       for (const character of mora) {
@@ -491,12 +539,15 @@
       svg.appendChild(node);
     };
 
+    // A line joins the morae of each accent phrase; the next phrase starts
+    // its own.
+    const phraseStarts = new Set(accentPhrases(pitchPositions)?.slice(1).map(({ start }) => start));
     const pathPoints = [];
     for (let index = 0; index < count; index += 1) {
       const highPitch = isMoraPitchHigh(index, pitchPositions);
       const x = index * 50 + 25;
       const y = highPitch ? 25 : 75;
-      if (highPitch && !isMoraPitchHigh(index + 1, pitchPositions)) {
+      if (highPitch && !isNextMoraPitchHigh(index, pitchPositions)) {
         circle("pronunciation-graph-dot-downstep1", x, y, "15");
         circle("pronunciation-graph-dot-downstep2", x, y, "5");
       } else {
@@ -505,7 +556,8 @@
       pathPoints.push(`${x} ${y}`);
     }
     path1.setAttribute("class", "pronunciation-graph-line");
-    path1.setAttribute("d", `M${pathPoints.join(" L")}`);
+    path1.setAttribute("d", pathPoints.map((point, index) =>
+      `${index === 0 || phraseStarts.has(index) ? "M" : "L"}${point}`).join(" "));
 
     pathPoints.splice(0, count - 1);
     const x = count * 50 + 25;
@@ -521,19 +573,30 @@
     return svg;
   }
 
+  // [n], or one [n] per accent phrase with "-" between them: [2]-[2]-[2].
   function createPronunciationDownstepPosition(documentRef, downstepPositions) {
-    const downsteps = typeof downstepPositions === "string" ? getDownstepPositions(downstepPositions) : downstepPositions;
-    const downstepPositionString = `${downsteps}`;
+    const downsteps = accentPhraseDownsteps(downstepPositions)
+      ?? [typeof downstepPositions === "string" ? getDownstepPositions(downstepPositions) : downstepPositions];
     const notation = documentRef.createElement("span");
     notation.className = "pronunciation-downstep-notation";
-    notation.dataset.downstepPosition = downstepPositionString;
-    for (const [className, text] of [["prefix", "["], ["number", downstepPositionString], ["suffix", "]"]]) {
-      const part = documentRef.createElement("span");
-      part.className = `pronunciation-downstep-notation-${className}`;
-      part.textContent = text;
-      notation.appendChild(part);
-    }
+    notation.dataset.downstepPosition = downsteps.join("-");
+    downsteps.forEach((downstep, index) => {
+      const parts = [["prefix", "["], ["number", `${downstep}`], ["suffix", "]"]];
+      if (index > 0) parts.unshift(["separator", "-"]);
+      for (const [className, text] of parts) {
+        const part = documentRef.createElement("span");
+        part.className = `pronunciation-downstep-notation-${className}`;
+        part.textContent = text;
+        notation.appendChild(part);
+      }
+    });
     return notation;
+  }
+
+  // A pitch's notation as text, as createPronunciationDownstepPosition
+  // writes it.
+  function pitchAccentNotation(pitch) {
+    return `[${pitchAccentDownstep(pitch).split("-").join("]-[")}]`;
   }
 
   // display-generator.js _createPronunciationPitchAccent with templates-display.html
@@ -554,7 +617,7 @@
     if (pitch.nasal.length > 0) node.dataset.nasalMoraPosition = pitch.nasal.join(" ");
     if (pitch.devoice.length > 0) node.dataset.devoiceMoraPosition = pitch.devoice.join(" ");
     node.dataset.tagCount = "0";
-    node.dataset.pronunciation = `${reading} [${pitchAccentDownstep(pitch)}]`;
+    node.dataset.pronunciation = `${reading} ${pitchAccentNotation(pitch)}`;
     const child = (className, parent = node) => {
       const element = documentRef.createElement("span");
       element.className = className;
@@ -2599,6 +2662,7 @@
     parseTagList,
     pitchAccentCategory,
     pitchAccentDownstep,
+    pitchAccentLevels,
     pitchAccentPositions,
     segmentFurigana,
     segmentizeFurigana,

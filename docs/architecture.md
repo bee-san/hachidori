@@ -1637,7 +1637,15 @@ Yomitan's defaults (text and position on, graph off); a hidden notation is not
 built. A string pattern such as `"LHL"`, which hoshidicts delivers beside a
 placeholder position of 0, is read with Yomitan's `isMoraPitchHigh` and
 `getDownstepPositions`, so it shows `[2]` like the integer form, in the badges,
-the headword's pitch and the Anki pitch markers alike. `reading [n]` stays in
+the headword's pitch and the Anki pitch markers alike. A pattern may also mark
+accent phrases (#810): `.` between phrases and a final `-` on a phrase that does
+not drop after its last mora, so 月雪花 is `LH.LH.LH`, いの一番 `HL.LHLL` and
+千載一遇 `LHHH-.LHHH-`. Each phrase is numbered within itself, as Daijirin and
+Shinmeikai do (`[2]-[2]-[2]`, `[1]-[2]`, `[0]-[0]`); a phrase boundary draws
+no downstep hook unless its phrase drops, the graph starts a new line at each
+phrase, and the first mora of each later phrase carries
+`data-accent-phrase-start`. A pattern with neither mark reads as before, and a
+pattern of more than one phrase has no group. `reading [n]` stays in
 every accent's tooltip and accessibility label. **Show pitch on the reading**
 draws the headword's pitch on its reading, not in its furigana (#606), which
 stays what it is with the pitch off: the reading follows the headword where
