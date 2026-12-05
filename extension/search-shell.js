@@ -108,8 +108,9 @@ export function searchHistoryRequests(history, { settings, page }) {
 }
 
 // Answers the frame on `port` until the returned function closes it. `page`
-// hears when the frame shows its themed page, when its reader is ready and
-// when text is copied there. `history` ({ requests, onChange }) answers the
+// hears when the frame shows its themed page, when its reader is ready,
+// when text is copied there and when a child popup covers or uncovers the
+// switches' place. `history` ({ requests, onChange }) answers the
 // frame's history requests and tells it of every change.
 export function serveSearchFrame(api, port, store, page, history = null) {
   // The ring's keys of the records this frame wrote, the only ones it may update.
@@ -141,7 +142,7 @@ export function serveSearchFrame(api, port, store, page, history = null) {
         if (!request) throw new Error(`The search page cannot ask its history to ${data.op}.`);
         return request(data.args ?? {});
       });
-    } else if (["shown", "ready", "copied"].includes(data?.kind)) {
+    } else if (["shown", "ready", "copied", "covered", "uncovered"].includes(data?.kind)) {
       page[data.kind]();
     }
   };
@@ -422,8 +423,15 @@ async function start() {
   frame.title = "Hachidori Search";
   let port = null;
   const clipboardSwitch = document.getElementById("search-clipboard");
-  const page = clipboardMonitor(clipboardSwitch, (text) => { port?.postMessage({ kind: "clipboard", text }); },
-    () => activeLanguage(storedOptions, languageSelection));
+  // The switches give way to a child popup that the frame says lies under
+  // them (#808): nothing this page draws can go beneath the frame's popups.
+  const header = clipboardSwitch.closest(".search-shell-header");
+  const page = {
+    ...clipboardMonitor(clipboardSwitch, (text) => { port?.postMessage({ kind: "clipboard", text }); },
+      () => activeLanguage(storedOptions, languageSelection)),
+    covered() { header.classList.add("search-shell-covered"); },
+    uncovered() { header.classList.remove("search-shell-covered"); },
+  };
   connectSearchFrame({ window, frame,
     serve: (offered) => { port = offered; return serveSearchFrame(chrome, offered, store, page, history); },
     connection: sandboxed => ({ id: chrome.runtime.id, manifest: chrome.runtime.getManifest(),

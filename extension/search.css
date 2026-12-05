@@ -40,6 +40,11 @@ body.search-shell {
 .search-shell-header :is(.lookup-enable, .search-template) {
   pointer-events: auto;
 }
+/* While a child popup in the frame lies under the switches, they give way to
+   it (#808): this page is drawn over the frame, popups included. */
+.search-shell-covered :is(.lookup-enable, .search-template) {
+  visibility: hidden;
+}
 html {
   scrollbar-gutter: auto;
 }

@@ -674,6 +674,20 @@ try {
   input.focus();
   reader = await loadReaderScripts(document, chrome, "searchReader");
   reader.dock(document.getElementById("search-results"));
+  // search.html's switches lie over this frame's header, above anything the
+  // frame draws, so they would cover a child popup's buttons (#808). They
+  // give way while a child popup overlaps their place, which this document's
+  // invisible copies keep.
+  const switches = document.querySelectorAll(".search-header :is(.lookup-enable, .search-template)");
+  let covered = false;
+  reader.onChildPopups((rects) => {
+    const places = [...switches].map(element => element.getBoundingClientRect());
+    const overlaps = rects.some(rect => places.some(place => rect.left < place.right && place.left < rect.right
+      && rect.top < place.bottom && place.top < rect.bottom));
+    if (overlaps === covered) return;
+    covered = overlaps;
+    bridge.notify(covered ? "covered" : "uncovered");
+  });
   // Reading → Search page → Look up words with a click (#656). While the
   // history's keys are on, a click on a character the cursor can rest on moves
   // the cursor there and looks the word up from it; any other click is the
