@@ -28,7 +28,8 @@ async function popupVisibilityCase() {
 }
 
 // A new lookup draws its first reply's result, then the whole list in its
-// place once that has painted; a reply for a lookup the reader left is dropped (#811).
+// place once that has painted; an exact lookup asks for the whole list at once, and
+// a reply for a lookup the reader left is dropped (#811).
 async function progressiveLookupCase() {
   const harness = await createHarness();
   try {
@@ -44,13 +45,11 @@ async function progressiveLookupCase() {
     await new Promise(resolve => setTimeout(resolve, 50));
     const wholeRender = harness.render();
 
-    const same = harness.driver.runLookup(harness.candidate);
-    harness.reply(harness.take("hd_lookup"), { dictionaryCount: 1, results: [head], partial: true });
-    await same;
-    const rendersBeforeSame = harness.renders.length;
-    harness.reply(harness.take("hd_lookup"), { dictionaryCount: 1, results: [head] });
-    await new Promise(resolve => setTimeout(resolve, 50));
-    const sameKept = harness.renders.length === rendersBeforeSame;
+    const exact = harness.driver.runLookup({ ...harness.candidate, linkAnchor: true });
+    const exactRequest = harness.take("hd_lookup");
+    harness.reply(exactRequest, { dictionaryCount: 1, results: [head] });
+    await exact;
+    const exactWhole = exactRequest.request.firstResults === undefined && harness.take("hd_lookup") === null;
 
     const stale = harness.driver.runLookup(harness.candidate);
     harness.reply(harness.take("hd_lookup"), { dictionaryCount: 1, results: [head], partial: true });
@@ -66,7 +65,7 @@ async function progressiveLookupCase() {
         && firstRender?.kind === "terms" && firstRender.results.length === 1,
       "the whole list replaces the first reply's view as a replay": rest?.request.firstResults === undefined
         && wholeRender.results.length === 2 && wholeRender.context.preserveViewControls === true,
-      "a whole list no longer than the first reply keeps its view": sameKept,
+      "an exact lookup asks for the whole list at once": exactWhole,
       "the rest of a lookup the reader left never repaints": harness.render().results.length === 1
         && harness.take("hd_lookup") === null,
     };

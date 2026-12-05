@@ -4035,11 +4035,10 @@
           positionPopup();
         }));
         panel.appendChild(showMore);
-        // The rest waits for the first entry to paint. A replay's popup is
-        // already showing, so its rest starts at once.
+        // The rest waits for the first entry to paint, unless the popup has
+        // already painted this lookup's first reply (#811).
         function scheduleNextResult(painted = false) {
-          const afterPaint = painted ? (run) => run() : (run) => windowRef.requestAnimationFrame(run);
-          afterPaint(() => {
+          const run = () => {
             windowRef.setTimeout(() => runRenderAction(isCurrent, renderContext, () => {
               if (nextResultIndex >= results.length) return;
               const deadline = windowRef.performance.now() + 8;
@@ -4057,9 +4056,10 @@
               }
               positionPopup();
             }), 0);
-          });
+          };
+          if (painted) run(); else windowRef.requestAnimationFrame(run);
         }
-        scheduleNextResult(renderContext.preserveViewControls === true);
+        scheduleNextResult(renderContext.painted === true);
       }
 
       currentSourceHighlight = {

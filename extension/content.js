@@ -2729,10 +2729,10 @@
     // The primary result's autoplay waits until its definitions are revealed,
     // whichever tab or expansion binds, and a first reply's until the whole
     // list replaces it.
-    const blurHolds = "lookupStats" in rendered;
     audio.bind(rendered.audioButtons, {
       ...context,
-      autoplayHeld: () => request?.partial === true || (blurHolds && request?.blur?.autoplayHeld === true),
+      autoplayHeld: () => request?.partial === true
+        || ("lookupStats" in rendered && request?.blur?.autoplayHeld === true),
     });
     mining.bind(rendered.miningActions, { ...context, getRequest: result => {
       const candidate = level.activeCandidate;
@@ -3582,7 +3582,7 @@
     audio?.retire(level);
     mining?.retire(level);
     // A first reply's view returns with the whole list.
-    if (previous.partial || previous.generation !== currentGeneration
+    if (previous.request?.partial || previous.generation !== currentGeneration
         || !sameDictionaryContents(previous.dictionaries, dictionaries)) {
       const restoring = executeViewRequest(previous.request, level, previous.viewport);
       const token = level.lookupToken;
@@ -3664,7 +3664,6 @@
       dictionaries,
       generation: currentGeneration,
       matchedText,
-      partial: request?.partial === true,
       renderOptions,
       request: level.currentViewRequest,
       results,
@@ -3754,8 +3753,11 @@
     }
     level.view?.hideImagePreview();
     // A new lookup asks first for only the result its popup draws at once.
-    // A replay, or a lookup for a chosen dictionary tab, needs the whole list.
-    const progressive = replayOptions === null && !request.selectedDictionaryTab;
+    // A replay, or a lookup for a chosen dictionary tab, needs the whole list,
+    // and an exact lookup keeps only results that match it whole, which the
+    // first may not be.
+    const progressive = replayOptions === null && !request.selectedDictionaryTab
+      && !(request.exactSelection || request.candidate.linkAnchor);
     let reply, whole = null;
     try {
       // The first hover pays for the popup host and the stylesheet fetch; run
@@ -3767,12 +3769,7 @@
       if (reply.partial === true) {
         // The engine finds the rest while the first result renders.
         whole = sendRequest("hd_lookup", request.payload);
-        // An exact selection keeps only results that match it whole, which
-        // the first may not be.
-        if (termResults(reply, request).length === 0) {
-          reply = await whole;
-          whole = null;
-        } else whole.catch(() => {});
+        whole.catch(() => {});
       }
     } catch (error) {
       return handleRequestFailure(request, token, error, level, replayOptions);
@@ -3805,20 +3802,12 @@
     }
     if (!requestCanRender(token, request.candidate, level)) return;
     request.partial = false;
-    // An exact lookup can keep no more results than its first reply did.
-    const shown = level.activeTermRender;
-    if (shown?.request === request && reply.generation === shown.generation
-        && termResults(reply, request).length === shown.results.length) {
-      shown.partial = false;
-      audio?.settleAutoplay(level, request);
-      return;
-    }
     // A Note draft keeps the first result until the form closes.
-    if (level.noteEditing || level.pendingCustomAppends > 0) {
+    if (hasProtectedNote(level.depth)) {
       level.deferredRefresh = request;
       return;
     }
-    renderTermReply(reply, request, token, level, { preserveViewControls: true });
+    renderTermReply(reply, request, token, level, { preserveViewControls: true, painted: true });
   }
 
   function termResults(reply, request) {

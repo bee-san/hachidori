@@ -65,12 +65,13 @@ describe("engine: lookups and errors", () => {
 
   step("lookup, kanji, styles, media", async () => {
     section("lookup, kanji, styles, media");
-    lookup = await request("hd_lookup", {
+    const lookupPayload = {
       text: "食べたかった",
       maxResults: 32,
       scanLength: 16,
       options: { frequencyDictionary: "", frequencyOrder: "auto", primaryReading: "" },
-    });
+    };
+    lookup = await request("hd_lookup", lookupPayload);
     check("hd_lookup succeeds", lookup.ok === true, JSON.stringify(lookup.error));
     equal("hd_lookup_result payload keys", Object.keys(lookup).sort(), [
       "dictionaryCount",
@@ -83,13 +84,7 @@ describe("engine: lookups and errors", () => {
     ]);
     check("hd_lookup returns results", lookup.results.length > 0, JSON.stringify(lookup.results));
     // A reader's first reply is the head of the same lookup, marked partial (#811).
-    const head = await request("hd_lookup", {
-      text: "食べたかった",
-      maxResults: 32,
-      scanLength: 16,
-      options: { frequencyDictionary: "", frequencyOrder: "auto", primaryReading: "" },
-      firstResults: 1,
-    });
+    const head = await request("hd_lookup", { ...lookupPayload, firstResults: 1 });
     equal("a first reply carries the head of the whole lookup and says there is more",
       [head.results, head.partial], [lookup.results.slice(0, 1), lookup.results.length > 1 || undefined]);
     first = lookup.results[0];
