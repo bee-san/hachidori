@@ -1402,7 +1402,29 @@ async function checkReaderTap(settings, tab, popup) {
     check("a tap looks up the word without the activation key, keeps it when tapped again and dismisses it on blank page",
       tapped?.plain.includes("食べる") === true && kept && dismissed,
       JSON.stringify({ tapped: tapped?.plain?.slice(0, 40) ?? null, kept, dismissed }));
+
+    // Issue #809: a phone shows a page with no viewport tag zoomed out, where
+    // the few screen pixels a finger wanders during a tap span many CSS pixels.
+    // Chrome still counts five screen pixels as a tap and fires its click. The
+    // finger stays on 食, the glyph it went down on.
+    await cdp.send("Emulation.setDeviceMetricsOverride", { width: 360, height: 720, deviceScaleFactor: 3, mobile: true });
+    const zoomed = await tab.evaluate(() => {
+      const glyph = document.createRange();
+      glyph.setStart(document.getElementById("verb").firstChild, 0);
+      glyph.setEnd(document.getElementById("verb").firstChild, 1);
+      const rect = glyph.getBoundingClientRect();
+      return { scale: visualViewport.scale, x: rect.left + 1, y: rect.top + rect.height / 2, width: rect.width };
+    });
+    const wobble = 5 / zoomed.scale;
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: zoomed.x, y: zoomed.y }] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: zoomed.x + wobble, y: zoomed.y }] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    const wandered = await popup.waitForVisible(3000);
+    check("a tap whose finger wanders a few screen pixels on a zoomed-out page looks up the word",
+      wobble > 10 && wobble < zoomed.width - 2 && wandered?.plain.includes("食べる") === true,
+      JSON.stringify({ zoomed, wobble, wandered: wandered?.plain?.slice(0, 40) ?? null }));
   } finally {
+    await cdp.send("Emulation.clearDeviceMetricsOverride").catch(() => {});
     await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false }).catch(() => {});
     await cdp.detach().catch(() => {});
     await editSettingsControls(settings, original);
