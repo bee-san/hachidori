@@ -305,6 +305,9 @@ async function settingsRecommendedImportStage() {
     starterHidden: window.document.getElementById("recommended-starter")?.hidden,
     retryHidden: window.document.getElementById("recommended-retry")?.hidden,
     sourceIds: state.dictionaries.map((dictionary) => dictionary.sourceId),
+    // The summary's debug log entry names each failed source and its reason (#785).
+    detail: window[Symbol.for("hachidori.debugLog")]?.entries()
+      .findLast((entry) => entry.where === "import-state")?.detail ?? null,
   };
 
   const retryStart = fetches.length;
@@ -389,6 +392,8 @@ describe("recommended dictionaries", () => {
           === `Finished ${RECOMMENDED_DICTIONARIES.length} of ${RECOMMENDED_DICTIONARIES.length}`
             + " recommended dictionaries — 3 imported, 2 failed."
         && recommendedSettings.starterHiddenAfterFirst === false
+        && recommendedSettings.partial.detail
+          === "JMnedict for Yomitan: HTTP 503\nBee's Ultimate Kanji Dictionary: simulated import failure"
         && recommendedSettings.partial.starterHidden === false
         && recommendedSettings.partial.retryHidden === false
         && JSON.stringify(recommendedSettings.partial.sourceIds)
