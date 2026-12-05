@@ -1366,6 +1366,13 @@
                 <label class="anki-setting-col"><span class="field-label">Tags</span><input id="opt-anki-tags" type="text" spellcheck="false"><span class="field-hint">Separate tags with spaces.</span></label>
               </div>
             </div>
+            <div data-requires="characterView" data-character-label>
+              <label class="lookup-enable">
+                <span>Use for kanji</span>
+                <input id="opt-anki-template-kanji" type="checkbox" aria-describedby="anki-template-kanji-help">
+              </label>
+              <p id="anki-template-kanji-help" class="field-hint">The kanji view's built-in Anki button mines with this Template instead of the first, so kanji go to their own deck and note type. Map its fields to <code>{character}</code>, <code>{onyomi}</code>, <code>{kunyomi}</code>, <code>{stroke-count}</code> and <code>{glossary}</code>.</p>
+            </div>
             <div>
               <label class="lookup-enable">
                 <span>Screenshot page during card creation</span>
