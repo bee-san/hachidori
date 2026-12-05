@@ -389,9 +389,9 @@ function syncNavigationStatus(id) {
 }
 
 // `error` is the failure an error message describes, for the debug log.
-function setSectionStatus(id, message, tone, completed = false, error = null) {
+function setSectionStatus(id, message, tone, completed = false, error = null, detail = null) {
   const output = element(id);
-  setStatusOutput(output, message, tone, error);
+  setStatusOutput(output, message, tone, error, detail);
   if (completed && SECTION_STATUSES[id].section !== activeSection) unseenSectionCompletions.add(id);
   syncNavigationStatus(id);
 }

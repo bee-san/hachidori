@@ -76,8 +76,9 @@ export function showErrorCopy(output, entry, anchor = output) {
 }
 
 // An error is kept in the page's debug log once, when it is first shown;
-// `error` is what it describes, for its stack and cause.
-export function setStatusOutput(output, message, tone, error = null) {
+// `error` is what it describes, for its stack and cause; `detail` adds what
+// the message summarises, such as each failed item's reason.
+export function setStatusOutput(output, message, tone, error = null, detail = null) {
   const shown = output.textContent === message && output.classList.contains(STATUS_CLASSES.error);
   if (output.textContent !== message) output.textContent = message;
   for (const [state, className] of Object.entries(STATUS_CLASSES)) {
@@ -85,7 +86,7 @@ export function setStatusOutput(output, message, tone, error = null) {
     if (output.classList.contains(className) !== enabled) output.classList.toggle(className, enabled);
   }
   if (tone !== "error") showErrorCopy(output, null);
-  else if (!shown) showErrorCopy(output, recordUserError(output.ownerDocument.defaultView, output.id, message, error));
+  else if (!shown) showErrorCopy(output, recordUserError(output.ownerDocument.defaultView, output.id, message, error, detail));
 }
 
 // Runs one change at a time and renders as it starts and ends; `busy()` is true
