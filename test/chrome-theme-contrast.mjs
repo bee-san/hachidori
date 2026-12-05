@@ -354,7 +354,7 @@ try {
       });
       const pageTextUnchanged = textBefore === await pageTextSnapshot(tab);
       // A translucent popup leaves its results transparent, so the background is drawn once (#784).
-      const filterPassed = state.backdropFilter === "none" && state.scrollBackground === "rgba(0, 0, 0, 0)";
+      const filterPassed = state.backdropFilter === "none" && /^rgba\(.*, 0\)$/.test(state.scrollBackground);
       const cardRect = state.rects[0];
       const { png: cardPng, pixels: [ink, auto, background] } = await sample(tab, [
         ...state.rects.map(centre),
@@ -392,7 +392,8 @@ try {
         && preview.appearance === "monochrome" && near(previewInk, textColor)
         && ratio >= (scenario.forced ? 20 : 3);
       const passed = pageTextUnchanged && filterPassed && imagesPassed && words.every(measured => wordsPassed(measured, scenario.forced));
-      const result = { name: scenario.name, passed, theme: state.theme, pageTextUnchanged, backdropFilter: state.backdropFilter, ink, auto, background,
+      const result = { name: scenario.name, passed, theme: state.theme, pageTextUnchanged, backdropFilter: state.backdropFilter,
+        scrollBackground: state.scrollBackground, ink, auto, background,
         previewInk, textColor, contrast: Number(ratio.toFixed(2)),
         words: Object.fromEntries(wordTabs.map((word, index) => [word.name, Object.fromEntries(STATUSES.map(status => {
           const mark = words[index].marks[status];
