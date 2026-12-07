@@ -345,7 +345,26 @@
   // numeric position of 0, so any pattern is the pitch: an unsupported one is
   // refused where it is drawn, never read as heiban.
   function pitchAccentPositions(pitch) {
-    return typeof pitch?.pattern === "string" && pitch.pattern !== "" ? pitch.pattern : pitch?.position;
+    return pitchAccentParts(pitch).positions;
+  }
+
+  // #810: a string position may end in the word's actual pronunciation, kana
+  // after a space: 症候群 しょうこうぐん "LHHLLL ショーコーグン", or with its
+  // downstep number "3 ショーコーグン". The engine keeps only the keys of a
+  // pitch it knows and hands this string over whole, so the kana travel in
+  // it. The pitch list writes them in place of the reading, and the position
+  // counts their morae.
+  function pitchAccentParts(pitch) {
+    const pattern = typeof pitch?.pattern === "string" ? pitch.pattern : "";
+    if (pattern === "") return { positions: pitch?.position, pronunciation: "" };
+    const [, positions, pronunciation] = /^(\S+)\s+(\S.*)$/u.exec(pattern) ?? [null, pattern, ""];
+    return { positions: pronunciation !== "" && /^\d+$/u.test(positions) ? Number(positions) : positions,
+      pronunciation: pronunciation.trimEnd() };
+  }
+
+  // The kana a pitch is written in: its own pronunciation, else the reading.
+  function pitchAccentKana(reading, pitch) {
+    return pitchAccentParts(pitch).pronunciation || reading;
   }
 
   // The [n] a pitch shows: the downstep mora, or each one for a pattern, or
@@ -396,7 +415,7 @@
     if (!(classes.has("vs") && classes.has("n"))
       && DICTIONARY_FORM_ENDINGS.some(([rule, ending]) => classes.has(rule) && ending.test(expression))) return "kifuku";
     if (position === 1) return "atamadaka";
-    return position >= splitPitchAccentMorae(reading).length ? "odaka" : "nakadaka";
+    return position >= splitPitchAccentMorae(pitchAccentKana(reading, pitch)).length ? "odaka" : "nakadaka";
   }
 
   // Yomitan's getFrequencyNumbers and getFrequencyHarmonic/-Average
@@ -607,7 +626,7 @@
   function createPronunciationPitchAccent(documentRef, reading, pitch,
     { text = true, position = true, graph = false, wordClasses = [], expression = reading } = {}) {
     const positions = pitchAccentPositions(pitch);
-    const morae = splitPitchAccentMorae(reading);
+    const morae = splitPitchAccentMorae(pitchAccentKana(reading, pitch));
     const node = documentRef.createElement("li");
     node.className = "pronunciation";
     node.dataset.pitchAccentDownstepPosition = `${positions}`;
@@ -2733,6 +2752,7 @@
     parseTagList,
     pitchAccentCategory,
     pitchAccentDownstep,
+    pitchAccentKana,
     pitchAccentLevels,
     pitchAccentPositions,
     segmentFurigana,

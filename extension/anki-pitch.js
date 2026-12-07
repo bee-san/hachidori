@@ -19,13 +19,14 @@ function particleLevel(positions, moraCount, kana) {
 }
 
 function pitchContour(reading, pitch, kana) {
-  const { buildPitchAccentMorae, pitchAccentPositions } = globalThis.HDGlossary;
+  const { buildPitchAccentMorae, pitchAccentKana, pitchAccentPositions } = globalThis.HDGlossary;
   // The popup's levels. A pattern is the pitch whenever there is one: the
-  // engine keeps it beside a placeholder position of 0.
+  // engine keeps it beside a placeholder position of 0. The kana are the
+  // pitch's own pronunciation when it gives one (#810).
   const positions = pitchAccentPositions(pitch);
-  const morae = buildPitchAccentMorae(reading, positions);
+  const morae = buildPitchAccentMorae(pitchAccentKana(reading, pitch), positions);
   if (!morae) return null;
-  return { morae: morae.map(mora => mora.text),
+  return { positions, morae: morae.map(mora => mora.text),
     levels: [...morae.map(mora => mora.level === "high" ? "H" : "L"), particleLevel(positions, morae.length, kana)] };
 }
 
@@ -40,14 +41,14 @@ function graphLine(from, to, radius) {
 function pitchGraph(reading, pitch, kana) {
   const contour = pitchContour(reading, pitch, kana);
   if (!contour) return "";
-  const { morae, levels } = contour;
+  const { positions, morae, levels } = contour;
   const step = kana ? 35 : 50, height = kana ? 80 : 100, radius = kana ? 5 : 15;
   const highY = kana ? 10 : 25;
   const lowY = kana ? 35 : 75;
   const points = levels.map((level, index) => ({ x: step * (index + 0.5),
     y: level === "H" ? highY : lowY }));
   const width = step * points.length;
-  const label = `${reading}: pitch accent ${pitch.pattern || pitch.position}`;
+  const label = `${reading}: pitch accent ${positions}`;
   const lines = points.slice(1).map((point, index) => {
     const tail = index === morae.length - 1;
     return `<path d="${graphLine(points[index], point, radius)}" fill="none" stroke="currentColor" stroke-width="${kana ? 1.5 : 5}"${tail && !kana ? ' stroke-dasharray="5 5"' : ""}/>`;
