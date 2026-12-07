@@ -324,7 +324,8 @@ async function checkDictionaryTabsColumns(settings, tab, popup, browser) {
     await presentation({}, groups);
     const fallback = await until(rootState, value => selectedReady("all")(value) && value.entries[0].cards.length === 4, "E8 removed selected group fallback");
     require(fallback.tabs.find(tab => tab.key === "all").focused, "E8 removed-group fallback focus");
-    const liveRequests = (await requests()).slice(liveStart);
+    // A new lookup's first request asks for the head of the same lookup (#811).
+    const liveRequests = (await requests()).slice(liveStart).filter(request => request.firstResults === undefined);
     require(liveRequests.length === 1 && liveRequests[0].type === "hd_lookup"
       && liveRequests[0].text === fixture.child && newest.selected === "all"
       && newestSelected.selected === studyKey, "E8 live presentation duplicated lookup/media/style work");

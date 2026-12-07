@@ -57,7 +57,12 @@ describe("settings", () => {
   step("autosave, Design and keybinds", async () => {
     // 食べたかった has three results until Maximum results says one.
     const moreThanOne = shown => /Show \d+ more/u.test(shown?.plain ?? "") || (shown?.entries ?? 0) > 1;
-    const baseline = await hoverForPopup(tab, "#verb");
+    await hoverForPopup(tab, "#verb");
+    // A hover draws its first result before the whole list arrives (#811).
+    const baseline = await waitFor(async () => {
+      const shown = await readPopup(tab);
+      return moreThanOne(shown) ? shown : false;
+    }, { timeout: 10_000 }) ?? await readPopup(tab);
     await dismissPopup(tab);
     await activate(page);
     await showSettingsSection(page, "lookup");
