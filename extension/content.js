@@ -425,8 +425,9 @@
   // active profile (null). `options` are the active profile's, read as the
   // reader's profile says.
   let readerProfileId = null;
-  // The held keys and address the reader's profile was last chosen for.
-  let readerProfileContext = "";
+  // The held keys, one bit each, and the address the reader's profile was last chosen for.
+  let readerProfileKeys = 0;
+  let readerProfileAddress = "";
 
   function readerProfile() {
     return readingProfiles?.get(readerProfileId) ?? activeReadingProfile();
@@ -450,14 +451,22 @@
   // Releasing every key leaves a popup the profile it was opened under, so a
   // popup that stays open keeps its size and its own rule for closing.
   function chooseReaderProfile(force = false) {
-    // Every pointer move asks: nothing to do without profiles, and one
-    // comparison while the keys and the address stay as they were.
+    // Every pointer move asks: nothing to do without profiles, and two
+    // comparisons while the keys and the address stay as they were.
     if (readingProfiles === null && readerProfileId === null) return false;
-    const held = heldModifiers();
-    const context = `${held.join("+")} ${location.href}`;
-    if (!force && (context === readerProfileContext || (held.length === 0 && rootPopupEngaged()))) return false;
-    readerProfileContext = context;
-    const id = ruleProfile(0, held)?.id ?? null;
+    let keys = 0;
+    let bit = 1;
+    for (const property of MODIFIER_PROPERTIES.values()) {
+      if (modifierEvent?.[property] === true) keys |= bit;
+      bit <<= 1;
+    }
+    const address = location.href;
+    if (!force && ((keys === readerProfileKeys && address === readerProfileAddress) || (keys === 0 && rootPopupEngaged()))) {
+      return false;
+    }
+    readerProfileKeys = keys;
+    readerProfileAddress = address;
+    const id = ruleProfile(0)?.id ?? null;
     if (id === readerProfileId) return false;
     readerProfileId = id;
     return true;
