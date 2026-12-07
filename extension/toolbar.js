@@ -11,7 +11,7 @@ captureDocumentActions(document, captureDebugLog(window, {
 
 const {
   activationLabel, normaliseOptions, hasProfiles, profiles, activeProfileId, LANGUAGE_SELECTION_KEY,
-  normaliseLanguageSelection, languagesEnabled,
+  normaliseLanguageSelection, languagesEnabled, projectOptions,
 } = globalThis.HDReaderOptions;
 const elements = Object.fromEntries([...document.querySelectorAll("[id]")].map(node => [node.id, node]));
 let options = null;
@@ -140,8 +140,11 @@ function render() {
   elements["lookup-toggle"].setAttribute("aria-checked", String(options.hoverEnabled));
   elements["lookup-state"].textContent = options.hoverEnabled ? "On" : "Off";
   elements["open-search"].hidden = !options.showToolbarSearchButton;
-  const activeHint = options.lookupMode !== "hover"
-    ? `Hold ${activationLabel(options.activationKey)} to scan` : `Hover over ${languageName(language)} text to scan`;
+  // Activation is the profile's own (docs/profiles.md 7): the hint names the
+  // default profile's.
+  const reading = hasProfiles(storedOptions) ? projectOptions(storedOptions, activeProfileId(storedOptions, selection)) : options;
+  const activeHint = reading.lookupMode !== "hover"
+    ? `Hold ${activationLabel(reading.activationKey)} to scan` : `Hover over ${languageName(language)} text to scan`;
   elements["activation-hint"].textContent = options.hoverEnabled ? activeHint : "Lookups paused";
 }
 
