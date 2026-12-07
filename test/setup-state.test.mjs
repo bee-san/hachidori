@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   FIRST_INSTALL_OPTIONS, FIRST_INSTALL_SELECTIONS, SETUP_ANKI_STATUSES, SETUP_STAGES, advanceSetupState, capabilityAnkiOptions, initialSetupState,
-  normaliseSetupState, overlayAnkiOptions, recordSetupAnki, recordSetupDictionaries, setupIncomplete,
+  normaliseSetupState, overlayAnkiOptions, profilesWithoutLookupMode, recordSetupAnki, recordSetupDictionaries, setupIncomplete,
+  withOverlayLookupDefault,
 } from "../extension/setup-state.js";
 import "../extension/reader-options.js";
 
@@ -187,4 +188,22 @@ test("first-install preferences are a valid options patch that leaves reader def
   assert.equal(DEFAULT_OPTIONS.popupOpacityPercent, 85);
   assert.equal(DEFAULT_OPTIONS.audioAutoplay, false);
   assert.deepEqual(DEFAULT_OPTIONS.audioSources.map(source => [source.type, source.enabled]), [["text-to-speech-reading", true]]);
+});
+
+// docs/profiles.md 7.1: the lookup mode is a profile's, so an overlay gives its
+// hover default to each profile that never chose one, and to no other.
+test("an overlay's hover default reaches each profile that never chose a lookup mode", () => {
+  const flat = { revision: 3, scanLength: 9 };
+  assert.deepEqual(profilesWithoutLookupMode(flat), ["ja"]);
+  assert.equal(withOverlayLookupDefault(flat).lookupMode, "hover");
+  for (const chosen of [{ lookupMode: "activation" }, { modifier: "shift" }]) {
+    assert.equal(withOverlayLookupDefault(chosen), chosen);
+  }
+  const profile = (id, settings) => ({ id, language: "ja", settings, packSettings: {} });
+  const record = { revision: 4, profiles: [profile("ja", { lookupMode: "activation" }), profile("p-video", {})] };
+  assert.deepEqual(profilesWithoutLookupMode(record), ["p-video"]);
+  assert.deepEqual(withOverlayLookupDefault(record).profiles.map(entry => entry.settings.lookupMode), ["activation", "hover"]);
+  // A record from when the mode was global chose it for every profile.
+  const earlier = { ...record, lookupMode: "activationSticky" };
+  assert.equal(withOverlayLookupDefault(earlier), earlier);
 });

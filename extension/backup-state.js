@@ -276,7 +276,7 @@ function backupHeldLanguages(snapshot, profiles) {
 }
 
 function assertProfileOptions(options, allowInvalidSettings) {
-  const { applyOptionsPatch, profiles } = globalThis.HDReaderOptions;
+  const { applyOptionsPatch, profiles, withReaderKeysInProfiles } = globalThis.HDReaderOptions;
   if (!plainObject(options) || !Array.isArray(options.profiles)) throw invalidProfiles();
   const list = profiles(options);
   // Every stored profile reads back; one that does not is not a setting. A
@@ -284,7 +284,10 @@ function assertProfileOptions(options, allowInvalidSettings) {
   // an id that names no language (docs/profiles.md 4).
   if (list.length !== options.profiles.length || list.length === 0
       || list.some(profile => profile.id !== profile.language && LANGUAGE_CODE.test(profile.id))) throw invalidProfiles();
-  if (!allowInvalidSettings && !sameJsonValue(options, applyOptionsPatch(options, {}))) {
+  // A backup from before activation and the popup's size became profile
+  // settings holds them at the top level (docs/profiles.md 7.1).
+  const laidOut = withReaderKeysInProfiles(options);
+  if (!allowInvalidSettings && !sameJsonValue(laidOut, applyOptionsPatch(laidOut, {}))) {
     throw new Error("The backup contains invalid reader settings.");
   }
   return list;

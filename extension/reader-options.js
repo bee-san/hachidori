@@ -1142,24 +1142,30 @@
     noJapaneseProfile: "This Hachidori has no Japanese profile. Add Japanese in its Settings, or update the linked browser.",
     profileRemoved: "This language was removed in another Hachidori page.",
   });
-  // Appendix A of the design: the keys that describe the reader's hands,
-  // screen and machine rather than a language. Every other option key except
+  // Appendix A of the design: the keys that describe the reader's machine
+  // rather than a language or a way of reading. Every other option key except
   // `anki` belongs to the profile.
   const GLOBAL_OPTION_KEYS = Object.freeze([
-    "hoverEnabled", "googleDocs", "lookupMode", "activationKey", "definitionLookupMode", "scanDelayMs", "definitionScanDelayMs",
-    "popupHideDelayMs", "hidePopupOnCursorExit", "hidePopupOnCursorExitDelayMs", "popupNestingMaxDepth",
-    "popupToolbarPosition", "customPopupCss", "userScripts", "smallerAnkiCards", "youtubeMining", "experimental",
-    "videoAudioFormat", "videoAudioBitrate", "videoImageFormat", "videoImageQuality",
-    "popupWidthPx", "popupHeightPx", "popupScalePercent", "sourceHighlightEnabled", "automaticBackupDays",
+    "hoverEnabled", "googleDocs", "customPopupCss", "userScripts", "smallerAnkiCards", "youtubeMining", "experimental",
+    "videoAudioFormat", "videoAudioBitrate", "videoImageFormat", "videoImageQuality", "automaticBackupDays",
     "useLessRamByDefault", "lowMemoryMode", "dictionaryEntryStorage", "dictionaryIndexStorage",
     "showToolbarSearchButton", "searchClickLookup", "searchRomajiConversion", "searchWindowWidthPx",
     "searchWindowHeightPx", "keybinds", "searchHistoryEnabled", "searchHistoryLimit",
+  ]);
+  // How a profile is read (docs/profiles.md 7): activation and the popup's
+  // behaviour and size. They were global until profiles could differ in them,
+  // so a record from then holds them at its top level (profilesWithReaderKeys).
+  const PROFILE_READER_KEYS = Object.freeze([
+    "lookupMode", "activationKey", "definitionLookupMode", "scanDelayMs", "definitionScanDelayMs",
+    "popupHideDelayMs", "hidePopupOnCursorExit", "hidePopupOnCursorExitDelayMs", "popupNestingMaxDepth",
+    "popupToolbarPosition", "popupWidthPx", "popupHeightPx", "popupScalePercent", "sourceHighlightEnabled",
   ]);
   const GLOBAL_KEYS = new Set(GLOBAL_OPTION_KEYS);
   const PROFILE_OPTION_KEYS = Object.freeze(OPTION_KEYS.filter(key => !GLOBAL_KEYS.has(key) && key !== "anki"));
   const PROFILE_KEYS = new Set(PROFILE_OPTION_KEYS);
   // Retired keys migrate into the scope of the key they became.
-  const GLOBAL_RETIRED_KEYS = ["modifier", "hoverDelayMs", "customPopupJavascript"];
+  const GLOBAL_RETIRED_KEYS = ["hoverDelayMs", "customPopupJavascript"];
+  const PROFILE_RETIRED_KEYS = ["modifier", "definitionBlurEnabled"];
   const LANGUAGE_CODE = /^[a-z]{2,3}$/u;
   // `Hani` in a requirement matches every script code that includes Han.
   const HAN_SCRIPTS = new Set(["Hani", "Hans", "Hant", "Hanb", "Jpan", "Kore"]);
@@ -1233,7 +1239,7 @@
     if (source === null || !validIdentifier(source.id)
         || typeof source.language !== "string" || !LANGUAGE_CODE.test(source.language)) return null;
     const settings = plainObject(source.settings) ?? {};
-    const projected = projectOptionKeys(pick(settings, [...PROFILE_OPTION_KEYS, "definitionBlurEnabled"]), false);
+    const projected = projectOptionKeys(pick(settings, [...PROFILE_OPTION_KEYS, ...PROFILE_RETIRED_KEYS]), false);
     const anki = ankiTemplates(settings.anki);
     const name = profileName(source.name);
     return {
@@ -1245,9 +1251,29 @@
     };
   }
 
+  // A record's profiles as stored, each starting from the value the
+  // installation had for a reader key it does not hold itself: the one at the
+  // record's top level, where those keys lived while they were global
+  // (docs/profiles.md 7.1). The next options write stores them in the profiles.
+  function profilesWithReaderKeys(storedOptions) {
+    const inherited = pick(storedOptions, [...PROFILE_READER_KEYS, "modifier"]);
+    if (Object.keys(inherited).length === 0) return storedOptions.profiles;
+    return storedOptions.profiles.map(value => (plainObject(value) === null ? value
+      : { ...value, settings: { ...inherited, ...plainObject(value.settings) } }));
+  }
+
+  // A record with profiles as today's writer lays it out, values untouched:
+  // what a backup from before the reader keys moved is compared as.
+  function withReaderKeysInProfiles(storedOptions) {
+    if (!hasProfiles(storedOptions)) return storedOptions;
+    const moved = new Set([...PROFILE_READER_KEYS, "modifier"]);
+    return { ...Object.fromEntries(Object.entries(storedOptions).filter(([key]) => !moved.has(key))),
+      profiles: profilesWithReaderKeys(storedOptions) };
+  }
+
   function storedProfiles(storedOptions) {
     const ids = new Set();
-    return storedOptions.profiles.flatMap(value => {
+    return profilesWithReaderKeys(storedOptions).flatMap(value => {
       const profile = normaliseProfile(value);
       if (profile === null || ids.has(profile.id)) return [];
       ids.add(profile.id);
@@ -1283,7 +1309,9 @@
   function flatProfileRecord(storedOptions, profileId) {
     const source = plainObject(storedOptions);
     const profile = findProfile(storedOptions, profileId);
-    const flat = pick(source, [...GLOBAL_OPTION_KEYS, ...GLOBAL_RETIRED_KEYS]);
+    // A profile the record lacks still reads the reader keys of a record
+    // from when they were global, as each of its profiles does.
+    const flat = pick(source, [...GLOBAL_OPTION_KEYS, ...GLOBAL_RETIRED_KEYS, ...PROFILE_READER_KEYS, "modifier"]);
     if (profile !== null) {
       const { anki: profileAnki, ...settings } = profile.settings;
       Object.assign(flat, settings);
@@ -1684,8 +1712,9 @@
     projectStoredOptions, projectContentOptions, validateOptionsPatch, normaliseDictionarySelections,
     resolvePopupImageSources,
     hasCapability, resolveKanjiDictionary,
-    JAPANESE_PROFILE_ID, GLOBAL_OPTION_KEYS, PROFILE_OPTION_KEYS, OPTION_REQUIREMENTS, PROFILE_MESSAGES,
+    JAPANESE_PROFILE_ID, GLOBAL_OPTION_KEYS, PROFILE_OPTION_KEYS, PROFILE_READER_KEYS, OPTION_REQUIREMENTS, PROFILE_MESSAGES,
     hasProfiles, profiles, projectOptions, profileDescriptor, applyOptionsPatch, applyPackSettingsPatch,
+    withReaderKeysInProfiles,
     hasDictionaryProfiles, projectDictionaryState, allPackages, packageWithEnabled,
     languageDescriptor, optionRequirementMet, packSettingValue,
     LANGUAGE_SELECTION_KEY, normaliseLanguageSelection, activeProfileId, languagesEnabled,

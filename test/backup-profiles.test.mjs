@@ -409,13 +409,13 @@ test("a restore that leaves no profile builds the Japanese profile from the back
     en: { personal: true },
   });
   assert.deepEqual(backup.payload.snapshot.state.dictionaries.map(entry => [entry.id, entry.enabled]), [["vi-dictionary", false]]);
-  assert.equal(backup.payload.snapshot.options.popupWidthPx, 640, "the view's options are the global keys over Japanese defaults");
+  assert.equal(backup.payload.snapshot.options.popupWidthPx, 640, "the view keeps the size the installation had");
   await withBuild(["ja", "en"], async () => {
     const { plan, records, notes } = await plannedRestore(EMPTY_CURRENT, backup.payload);
     assert.equal(plan.fallback, true);
     assert.deepEqual(plan.missing, ["vi"]);
     assert.deepEqual(records.options.profiles.map(profile => profile.id), ["ja"]);
-    assert.equal(records.options.popupWidthPx, 640);
+    assert.equal(records.options.profiles[0].settings.popupWidthPx, 640, "which the built profile keeps");
     assert.deepEqual(records.state.profiles.ja.dictionaries, [{ id: "vi-dictionary", enabled: false }]);
     assert.equal(records.document.languages.en.text, ENTRIES.en.text, "the other held languages it has packs for are kept");
     assert.deepEqual(notes, [
