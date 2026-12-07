@@ -448,7 +448,7 @@ try {
   if (summary.dictionary.ok) {
     // Lookups on hover, and a Template that adds Basic notes from the
     // pack's profile; the AnkiConnect address is every language's.
-    await writeOptions({ options: { lookupMode: "hover" } });
+    await writeOptions({ profileId: CODE, options: { lookupMode: "hover" } });
     const templates = await settings.evaluate(url => {
       const field = value => ({ value, overwriteMode: "coalesce" });
       return globalThis.HDReaderOptions.normaliseAnki({ url, apiKey: "", templates: [{

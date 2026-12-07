@@ -236,6 +236,40 @@ test("applyOptionsPatch writes global keys to the top level and profile keys to 
   assert.equal(options.applyOptionsPatch(stored, { hoverEnabled: true }, "en").hoverEnabled, true);
 });
 
+// docs/profiles.md 7.1: activation and the popup's behaviour and size are
+// profile keys, and a record from when they were global seeds every profile.
+test("each profile starts from the reader keys the installation had, and then keeps its own", () => {
+  const options = readerOptions(LANGUAGES);
+  for (const key of options.PROFILE_READER_KEYS) {
+    assert.ok(options.PROFILE_OPTION_KEYS.includes(key), `${key} is a profile key`);
+    assert.equal(options.GLOBAL_OPTION_KEYS.includes(key), false, `${key} is no global key`);
+  }
+  const stored = { ...withProfiles(), lookupMode: "hover", activationKey: "Alt", popupNestingMaxDepth: 3 };
+  stored.profiles[1].settings.activationKey = "Control";
+  const ja = options.projectOptions(stored, "ja");
+  assert.deepEqual([ja.lookupMode, ja.activationKey, ja.popupWidthPx, ja.popupNestingMaxDepth], ["hover", "Alt", 640, 3]);
+  assert.equal(options.projectOptions(stored, "ar").activationKey, "Control", "a profile's own value wins");
+  assert.equal(options.projectOptions(stored, "ar").lookupMode, "hover");
+  // One profile's edit leaves the others with what they had, and the write
+  // moves the keys into the profiles.
+  const next = options.applyOptionsPatch(stored, options.validateOptionsPatch({ lookupMode: "activation", popupWidthPx: 400 }), "ar");
+  for (const key of options.PROFILE_READER_KEYS) assert.equal(Object.hasOwn(next, key), false, `${key} left the top level`);
+  assert.deepEqual([next.profiles[0].settings.lookupMode, next.profiles[0].settings.activationKey,
+    next.profiles[0].settings.popupWidthPx], ["hover", "Alt", 640]);
+  assert.deepEqual([next.profiles[1].settings.lookupMode, next.profiles[1].settings.activationKey,
+    next.profiles[1].settings.popupWidthPx], ["activation", "Control", 400]);
+  assert.equal(options.projectOptions(next, "ja").lookupMode, "hover");
+  assert.deepEqual(options.applyOptionsPatch(next, {}), next, "the moved record is stable");
+  // A backup from before the move reads as the same record in today's layout.
+  assert.deepEqual(options.applyOptionsPatch(options.withReaderKeysInProfiles(stored), {}), options.applyOptionsPatch(stored, {}));
+  assert.equal(Object.hasOwn(options.withReaderKeysInProfiles(stored), "lookupMode"), false);
+  // The retired `modifier` of an old linked browser's patch is the named profile's.
+  const legacy = options.applyOptionsPatch(next, options.validateOptionsPatch({ modifier: "ctrl" }), "ja");
+  assert.deepEqual([legacy.profiles[0].settings.lookupMode, legacy.profiles[0].settings.activationKey], ["activation", "Control"]);
+  assert.equal(legacy.profiles[1].settings.activationKey, "Control");
+  assert.throws(() => options.applyOptionsPatch(next, { lookupMode: "hover" }, "en"), /profile that does not exist/u);
+});
+
 test("applyOptionsPatch is today's write for a single-profile record", () => {
   const options = readerOptions(LANGUAGES);
   for (const { input } of goldenInputs) {
@@ -614,6 +648,35 @@ test("the first rule whose conditions all match names the profile of a lookup", 
   assert.equal(at("https://other.org/", { popupLevel: 1 }), "ja", "a lookup in the first popup");
   assert.equal(at("https://other.org/"), null, "no match leaves the choice to the active profile");
   assert.equal(matchProfileRule({ revision: 1 }, ids, { hostname: "example.com", href: "https://example.com/" }), null);
+});
+
+// The toolbar's "Use {name} on this site" (docs/profiles.md 10).
+test("using a profile on a site adds or extends its website rule, and the site leaves the others", () => {
+  const { rulesWithSiteProfile, matchProfileRule } = readerOptions(LANGUAGES);
+  const ids = ["ja", "p-video", "p-novels"];
+  const site = { hostname: "www.YouTube.com", href: "https://www.youtube.com/watch?v=1" };
+  const domain = (profileId, value) => ({ profileId, conditions: [{ type: "domain", value }] });
+  const use = (rules, profileId, at = site) => rulesWithSiteProfile({ revision: 1, rules }, ids, profileId, at);
+  assert.deepEqual(use([], "p-video"), [domain("p-video", "youtube.com")], "a new rule, without www");
+  assert.deepEqual(use([domain("p-video", "netflix.com")], "p-video"), [domain("p-video", "netflix.com, youtube.com")],
+    "the profile's website rule gains the site");
+  const held = { profileId: "p-novels", conditions: [{ type: "modifier", key: "Alt" }] };
+  assert.deepEqual(use([held, domain("p-video", "youtube.com, netflix.com"), domain("p-novels", "syosetu.com")], "p-novels"),
+    [held, domain("p-video", "netflix.com"), domain("p-novels", "syosetu.com, youtube.com")],
+    "the site moves from one profile's rule to the other's, and other rules stay");
+  assert.deepEqual(use([domain("p-video", "youtube.com")], "ja"), [domain("ja", "youtube.com")],
+    "a rule left without a site goes");
+  // An earlier rule that still matches the page would win, so the site's rule goes first.
+  const address = { profileId: "p-video", conditions: [{ type: "url", value: "/watch" }] };
+  const parent = domain("p-video", "example.com");
+  const first = use([address, domain("p-novels", "syosetu.com")], "p-novels");
+  assert.deepEqual(first, [domain("p-novels", "youtube.com"), address, domain("p-novels", "syosetu.com")]);
+  const sub = { hostname: "video.example.com", href: "https://video.example.com/" };
+  assert.deepEqual(use([parent], "ja", sub), [domain("ja", "video.example.com"), parent]);
+  for (const [rules, at, profileId] of [[first, site, "p-novels"], [use([parent], "ja", sub), sub, "ja"]]) {
+    assert.equal(matchProfileRule({ revision: 1, rules }, ids, { ...at, modifiers: [], popupLevel: 0 }), profileId);
+  }
+  assert.deepEqual(use([domain("p-video", "youtube.com")], "p-video"), [domain("p-video", "youtube.com")], "already so");
 });
 
 // Design 16.3: while Multiple languages is off, lookups use the Japanese

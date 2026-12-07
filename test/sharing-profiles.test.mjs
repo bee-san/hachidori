@@ -530,7 +530,7 @@ test("an overlay linked to a host with profiles lays its local keys over every p
       records: { options: { revision: 2, popupColumns: 3, lookupMode: "activation" } } });
     await until(() => overlay.stored("options")?.profiles?.length === 2, "the host's profiles");
     const options = overlay.stored("options");
-    assert.equal(options.lookupMode, "activation");
+    assert.deepEqual(options.profiles.map(profile => profile.settings.lookupMode), ["activation", "activation"]);
     assert.deepEqual(options.profiles.map(profile => profile.settings.popupColumns), [3, 3]);
     assert.deepEqual(options.profiles.map(profile => profile.settings.scanLength), [12, 20], "the host's own values stay");
   } finally {

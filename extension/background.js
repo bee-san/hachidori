@@ -43,7 +43,7 @@ import { sameJsonValue } from "./json-value.js";
 import { HOST_CAPABILITIES, OVERLAY_MODE } from "./overlay-mode.js";
 import {
   FIRST_INSTALL_OPTIONS, OVERLAY_MODE_OPTIONS, SETUP_STATE_KEY, STARTUP_PAGE, initialSetupState, overlayAnkiOptions,
-  withOverlayLookupDefault,
+  profilesWithoutLookupMode,
 } from "./setup-state.js";
 import { applyCustomJavaScript, runPageUserScripts } from "./custom-javascript.js";
 import { applyGoogleDocsFlag } from "./google-docs.js";
@@ -557,10 +557,15 @@ async function seedOverlayModeOptions() {
   });
   await sharingReady;
   await serialiseStorage(async () => {
-    const { options } = await readDictionaryStorage();
-    if (sharingLinked || withOverlayLookupDefault(options) === options) return;
-    await WORKER_HANDLERS.hd_options_write({ target: WORKER_TARGET, type: "hd_options_write", requestId: null,
-      baseRevision: optionsRevision(options), options: { lookupMode: OVERLAY_MODE_OPTIONS.lookupMode } });
+    if (sharingLinked) return;
+    // One write for each profile that never chose (docs/profiles.md 7.1), in
+    // turn: each write is checked against the revision the one before it left.
+    await profilesWithoutLookupMode((await readDictionaryStorage()).options).reduce(async (written, profileId) => {
+      await written;
+      const { options } = await readDictionaryStorage();
+      await WORKER_HANDLERS.hd_options_write({ target: WORKER_TARGET, type: "hd_options_write", requestId: null,
+        baseRevision: optionsRevision(options), profileId, options: { lookupMode: OVERLAY_MODE_OPTIONS.lookupMode } });
+    }, Promise.resolve());
   });
 }
 

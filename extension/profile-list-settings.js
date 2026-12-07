@@ -11,16 +11,16 @@ import { describeErrorOrJson } from "./error-text.js";
 import { createProfileRules } from "./profile-rules-settings.js";
 import { createChangeRunner } from "./settings-dom.js";
 
-const { JAPANESE_PROFILE_ID, hasProfiles, hasDictionaryProfiles, languagesEnabled, profileUsable,
-  profiles: optionProfiles } = globalThis.HDReaderOptions;
+const { JAPANESE_PROFILE_ID, activationLabel, hasProfiles, hasDictionaryProfiles, languagesEnabled, profileUsable,
+  profiles: optionProfiles, projectOptions } = globalThis.HDReaderOptions;
 
 const RULES_CARD = {
   id: "profile-rules",
   legend: "Switch profiles automatically",
-  help: "In this browser, a lookup uses the profile of the first rule whose conditions all match, such as your video"
-    + " profile on youtube.com or another profile while Alt is held. Website domains match their subdomains too, Key"
-    + " held is checked as each word is scanned, and popup level 0 is the page, 1 the first popup. When no rule"
-    + " matches, lookups use the default profile.",
+  help: "In this browser, the first rule whose conditions all match picks the profile, such as your video profile on"
+    + " youtube.com or another profile while Alt is held; otherwise lookups use the default profile. The profile"
+    + " brings its own activation key and popup size, so a Key held rule works best when its profile is activated by"
+    + " that key. Website domains match their subdomains too, and popup level 0 is the page, 1 the first popup.",
   noun: "Profile",
   failure: "profile rules",
 };
@@ -96,6 +96,13 @@ export function createProfileListSettings({ document, element, send, setStatus, 
     return state.profiles?.[profileId]?.dictionaries?.length ?? 0;
   }
 
+  // How the profile is activated (docs/profiles.md 7): its own key or
+  // button, or none.
+  function activationSummary(profileId) {
+    const { lookupMode, activationKey } = projectOptions(readOptionsRecord(), profileId, { masked: false });
+    return lookupMode === "hover" ? "No key" : `Hold ${activationLabel(activationKey)}`;
+  }
+
   function rowOf(profileId) {
     return [...list.children].find(item => item.dataset.profileId === profileId) ?? null;
   }
@@ -110,7 +117,7 @@ export function createProfileListSettings({ document, element, send, setStatus, 
 
   // A row: the default choice, the name (a field once there is a choice of
   // profiles), what the profile reads in and holds, and its actions.
-  function buildRow(profile, { several, active, edited, removable, showLanguage }) {
+  function buildRow(profile, { several, active, edited, removable, showLanguage, activation }) {
     const label = profileLabel(profile);
     const item = create("li", { className: "language-row profile-row" });
     item.dataset.profileId = profile.id;
@@ -148,7 +155,7 @@ export function createProfileListSettings({ document, element, send, setStatus, 
       name = create("strong", { text: label });
     }
     const details = [showLanguage ? languageName(profile.language) : null,
-      countLabel(dictionaryCount(profile.id), "dictionary", "dictionaries")].filter(Boolean).join(" · ");
+      countLabel(dictionaryCount(profile.id), "dictionary", "dictionaries"), activation].filter(Boolean).join(" · ");
     const meta = create("span", { className: "field-hint profile-meta", text: details });
     const badges = create("span", { className: "profile-badges" });
     if (active && several) badges.append(create("span", { className: "profile-badge", text: "Default" }));
@@ -184,12 +191,12 @@ export function createProfileListSettings({ document, element, send, setStatus, 
     const showLanguage = languagesEnabled(readOptionsRecord()) || profiles.some(profile => profile.language !== "ja");
     const sharedLanguage = profile => profiles.some(other => other.id !== profile.id && other.language === profile.language);
     const rows = profiles.map(profile => ({ profile, several, active: profile.id === active, edited: profile.id === edited,
-      showLanguage,
+      showLanguage, activation: activationSummary(profile.id),
       // The last profile stays, and the ja profile goes after its copies
       // (docs/profiles.md 5.3).
       removable: several && !(profile.id === JAPANESE_PROFILE_ID && sharedLanguage(profile)) }));
     const key = JSON.stringify(rows.map(row => [row.profile.id, row.profile.name, row.profile.language, row.several,
-      row.active, row.edited, row.removable, row.showLanguage, dictionaryCount(row.profile.id)]));
+      row.active, row.edited, row.removable, row.showLanguage, row.activation, dictionaryCount(row.profile.id)]));
     if (key !== shownKey && !(list.contains(document.activeElement) && document.activeElement.dataset.role === "name")) {
       const focused = list.contains(document.activeElement)
         ? { id: document.activeElement.closest("li")?.dataset.profileId, role: document.activeElement.dataset.role } : null;
@@ -200,10 +207,11 @@ export function createProfileListSettings({ document, element, send, setStatus, 
     for (const control of list.querySelectorAll("button, input")) control.disabled = changes.busy();
     setText(help, several
       ? "Lookups use the default profile unless a rule below picks another. Settings shows one profile at a time: every"
-        + " other section changes the profile marked Settings shows. Copy makes a new profile with the same settings and"
-        + " dictionaries."
-      : "Copy your profile to keep a second set of settings and dictionaries, such as one for video with other"
-        + " dictionaries and buttons, and switch between them automatically by website, a held key or the popup level.");
+        + " other section changes the profile marked Settings shows, its activation key and popup size included. Copy"
+        + " makes a new profile with the same settings and dictionaries."
+      : "Copy your profile to keep a second set of settings and dictionaries, such as one for video that needs no key"
+        + " and has other dictionaries and buttons, and switch between them automatically by website, a held key or the"
+        + " popup level.");
   }
 
   // Copy starts from the profile's saved settings, so this page's unsaved

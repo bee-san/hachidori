@@ -35,11 +35,21 @@ export const OVERLAY_MODE_OPTIONS = Object.freeze({
 // browser's Shift default. An overlay record that never chose a mode, such as
 // a restored browser backup or a profile from before overlay mode, reads on
 // hover instead. A legacy `modifier` is a choice: reader-options.js migrates
-// it. A record that already chose is returned unchanged.
+// it. The mode is a profile's (docs/profiles.md 7.1), so each profile that
+// never chose one gets it. A record that already chose is returned unchanged.
+export function profilesWithoutLookupMode(record) {
+  return globalThis.HDReaderOptions.profiles(record)
+    .filter(profile => !Object.hasOwn(profile.settings, "lookupMode")).map(profile => profile.id);
+}
+
 export function withOverlayLookupDefault(record) {
   const source = record && typeof record === "object" && !Array.isArray(record) ? record : {};
-  return Object.hasOwn(source, "lookupMode") || Object.hasOwn(source, "modifier")
-    ? source : { ...source, lookupMode: OVERLAY_MODE_OPTIONS.lookupMode };
+  const without = profilesWithoutLookupMode(source);
+  if (without.length === 0) return source;
+  const { lookupMode } = OVERLAY_MODE_OPTIONS;
+  if (!globalThis.HDReaderOptions.hasProfiles(source)) return { ...source, lookupMode };
+  return { ...source, profiles: source.profiles.map(profile => (without.includes(profile?.id)
+    ? { ...profile, settings: { ...profile.settings, lookupMode } } : profile)) };
 }
 
 // These describe the local reading surface, even while its library is shared.

@@ -63,6 +63,7 @@
     popupRenderer,
     projectContentOptions,
     LANGUAGE_SELECTION_KEY,
+    PROFILE_READER_KEYS,
   } = globalThis.HDReaderOptions;
   const { normaliseLookupTerm, lookupStatsKey } = globalThis.HDLookupStats;
   const { normaliseDictionaryTab: normalizedDictionaryTab } = globalThis.HDPopup;
@@ -416,6 +417,59 @@
     const id = globalThis.HDReaderOptions.matchProfileRule(languageSelection, usable,
       { hostname: location.hostname, href: location.href, modifiers: modifiers ?? heldModifiers(), popupLevel });
     return readingProfiles.get(id) ?? null;
+  }
+
+  // The reader's profile (docs/profiles.md 7.2): the one whose activation and
+  // popup settings the reader uses, which is the profile the first rule
+  // matching this frame's address and the held modifier keys names, else the
+  // active profile (null). `options` are the active profile's, read as the
+  // reader's profile says.
+  let readerProfileId = null;
+  // The held keys, one bit each, and the address the reader's profile was last chosen for.
+  let readerProfileKeys = 0;
+  let readerProfileAddress = "";
+
+  function readerProfile() {
+    return readingProfiles?.get(readerProfileId) ?? activeReadingProfile();
+  }
+
+  function readerOptions() {
+    const active = activeReadingProfile();
+    const reader = readerProfile();
+    if (reader === active) return active?.options ?? null;
+    return { ...active.options, ...Object.fromEntries(PROFILE_READER_KEYS.map(key => [key, reader.options[key]])) };
+  }
+
+  // A shown popup, or a lookup on its way to one.
+  function rootPopupEngaged() {
+    return Boolean(rootLevel.popup && !rootLevel.popup.hidden)
+      || pendingCandidateLookup !== null || activeSelectionCandidate !== null || scanDwell !== null;
+  }
+
+  // Chooses the reader's profile again when the held keys or the address
+  // changed, or the records did (`force`); true when it is another profile.
+  // Releasing every key leaves a popup the profile it was opened under, so a
+  // popup that stays open keeps its size and its own rule for closing.
+  function chooseReaderProfile(force = false) {
+    // Every pointer move asks: nothing to do without profiles, and two
+    // comparisons while the keys and the address stay as they were.
+    if (readingProfiles === null && readerProfileId === null) return false;
+    let keys = 0;
+    let bit = 1;
+    for (const property of MODIFIER_PROPERTIES.values()) {
+      if (modifierEvent?.[property] === true) keys |= bit;
+      bit <<= 1;
+    }
+    const address = location.href;
+    if (!force && ((keys === readerProfileKeys && address === readerProfileAddress) || (keys === 0 && rootPopupEngaged()))) {
+      return false;
+    }
+    readerProfileKeys = keys;
+    readerProfileAddress = address;
+    const id = ruleProfile(0)?.id ?? null;
+    if (id === readerProfileId) return false;
+    readerProfileId = id;
+    return true;
   }
 
   // The profile in effect for a lookup at `element` (8.1): a rule's, else with
@@ -4329,6 +4383,8 @@
 
   function updateModifierState(event) {
     modifierEvent = event;
+    // A rule's key, held or released, may name another profile to read as.
+    if (chooseReaderProfile()) applyReaderOptions(readerOptions(), optionsStorageRevision);
     const property = MODIFIER_PROPERTIES.get(options.activationKey);
     if (property) activationPressed = event[property] === true;
     // Every mouse event reports the held buttons, so a release the page never
@@ -5037,10 +5093,13 @@
       if (!argument || optionsStorageRevision < 0) return false;
       // A profile key toggles in the profile of the popup the keybind acts on,
       // or the active one, and only when that language has what the key
-      // needs (docs/languages.md 7.3).
+      // needs (docs/languages.md 7.3); a reader key in the reader's profile.
       const layer = globalThis.HDReaderOptions;
-      const profile = readingProfiles === null ? null
-        : (level?.view && !level.popup.hidden ? requestProfile(level.currentViewRequest) : activeReadingProfile());
+      let profile = null;
+      if (PROFILE_READER_KEYS.includes(argument)) profile = readerProfile();
+      else if (readingProfiles !== null) {
+        profile = level?.view && !level.popup.hidden ? requestProfile(level.currentViewRequest) : activeReadingProfile();
+      }
       const requirement = layer.OPTION_REQUIREMENTS[argument];
       const scoped = profile !== null && layer.PROFILE_OPTION_KEYS.includes(argument);
       if (scoped && requirement && !layer.optionRequirementMet(requirement.requires, profile.language,
@@ -5132,8 +5191,7 @@
     const modifiers = keybindModifiers(event);
     // A pending lookup counts as its popup: Escape has always cancelled one,
     // as it does one still waiting for the pointer to rest.
-    const popupScope = Boolean(rootLevel.popup && !rootLevel.popup.hidden)
-      || pendingCandidateLookup !== null || activeSelectionCandidate !== null || scanDwell !== null;
+    const popupScope = rootPopupEngaged();
     const characterInput = (modifiers.length === 0 || modifiers.join() === "shift")
       && (event.key?.length === 1 || event.key === "Process");
     for (const bind of options.keybinds) {
@@ -5397,19 +5455,20 @@
       changed ||= dictionaryChanged;
     }
     // Another active profile: the reader takes its options and dictionaries.
-    if (readingProfiles !== null && activeBefore !== null && activeProfileId() !== activeBefore) {
-      reprofileHighlights(true);
-      if (!optionsAdopted) {
-        const adoption = applyReaderOptions(activeReadingProfile().options, optionsStorageRevision);
-        changed ||= adoption.lookupChanged;
-        presentationChanged ||= adoption.presentationChanged;
-      }
-      if (!stateAdopted) {
-        const adoption = adoptDictionaryView(normalizeDictionaryState(activeDictionaryView(storedDictionaryRecord)));
-        dictionaryChanged ||= adoption.dictionaryChanged;
-        presentationChanged ||= adoption.presentationChanged;
-        changed ||= adoption.dictionaryChanged;
-      }
+    // Other rules or another default may also change the profile it reads as.
+    const activeChanged = readingProfiles !== null && activeBefore !== null && activeProfileId() !== activeBefore;
+    const readerChanged = chooseReaderProfile(true);
+    if (activeChanged) reprofileHighlights(true);
+    if ((activeChanged || readerChanged) && !optionsAdopted && readingProfiles !== null) {
+      const adoption = applyReaderOptions(readerOptions(), optionsStorageRevision);
+      changed ||= adoption.lookupChanged;
+      presentationChanged ||= adoption.presentationChanged;
+    }
+    if (activeChanged && !stateAdopted) {
+      const adoption = adoptDictionaryView(normalizeDictionaryState(activeDictionaryView(storedDictionaryRecord)));
+      dictionaryChanged ||= adoption.dictionaryChanged;
+      presentationChanged ||= adoption.presentationChanged;
+      changed ||= adoption.dictionaryChanged;
     }
     if (changes.lookupStats) adoptLookupStatsDescriptor(changes.lookupStats.newValue, changes);
     if (changes.wordStatusOverrides) adoptWordStatusOverrides(changes.wordStatusOverrides.newValue, true);
@@ -5427,8 +5486,10 @@
     if (revision <= optionsStorageRevision) return { lookupChanged: false, presentationChanged: false };
     storedOptionsRecord = stored ?? null;
     rebuildReadingProfiles();
-    // With profiles the reader's options are the active profile's (8.1).
-    return { ...applyReaderOptions(activeReadingProfile()?.options ?? projectHostOptions(stored), revision), adopted: true };
+    // With profiles the reader's options are the active profile's (8.1), read
+    // as the reader's profile says.
+    chooseReaderProfile(true);
+    return { ...applyReaderOptions(readerOptions() ?? projectHostOptions(stored), revision), adopted: true };
   }
 
   function applyReaderOptions(next, revision) {
@@ -5469,7 +5530,9 @@
     const adoption = { lookupChanged,
       presentationChanged: (summaryChanged || imageSourceChanged || metadataChanged) && next.hoverEnabled };
     if (activationChanged) {
-      activationPressed = false;
+      // A modifier that became the activation key while it is held, as a
+      // rule's key does (docs/profiles.md 7.2), is already pressed.
+      activationPressed = modifierEvent?.[MODIFIER_PROPERTIES.get(next.activationKey)] === true;
       activationCode = null;
     }
     optionsStorageRevision = revision;

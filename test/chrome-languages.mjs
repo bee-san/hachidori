@@ -374,9 +374,12 @@ try {
       && after.focused === "settings-language-use", JSON.stringify({ before, after }));
   });
 
-  // Lookups without a key, so a hover alone opens the popup.
-  await message({ target: "hoshidicts-worker", type: "hd_options_write",
-    baseRevision: (await storage(["options"])).options.revision, options: { lookupMode: "hover" } });
+  // Lookups without a key in every profile (activation is a profile's own,
+  // docs/profiles.md 7), so a hover alone opens the popup.
+  for (const profileId of ["ja", "en", "ar"]) {
+    await message({ target: "hoshidicts-worker", type: "hd_options_write",
+      baseRevision: (await storage(["options"])).options.revision, profileId, options: { lookupMode: "hover" } });
+  }
 
   const toolbar = await extensionPage("toolbar.html");
   // A click inside the toolbar page: it stays a background tab while the

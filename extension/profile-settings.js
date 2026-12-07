@@ -23,13 +23,12 @@ const { JAPANESE_PROFILE_ID, hasProfiles, hasDictionaryProfiles, languagesEnable
 // settings are all shared get the note under their heading; single shared
 // controls in fieldsets that mix scopes get it beside them.
 const SHARED_GROUPS = [
-  "#lookup > fieldset:first-of-type", "#cursor-exit-settings", "#search-page-settings",
+  "#search-page-settings",
   "#updates", "#keybinds", "#backup", "#sharing", "#memory-settings", "#search-history-settings", "#experimental-settings",
   "#user-scripts", "#video-mining-settings",
 ];
-const SHARED_CONTROLS = ["opt-popup-width", "opt-popup-height", "opt-popup-scale", "opt-popup-toolbar",
-  "opt-source-highlight", "opt-google-docs", "opt-custom-popup-css", "opt-popup-nesting-depth",
-  "opt-smaller-anki-cards", "opt-anki-url"];
+const SHARED_CONTROLS = ["opt-hover-enabled", "opt-google-docs", "opt-custom-popup-css", "opt-smaller-anki-cards",
+  "opt-anki-url"];
 
 function countLabel(count, singular, plural) {
   return `${count} ${count === 1 ? singular : plural}`;
@@ -554,8 +553,8 @@ export function createProfileSettings({ document, element, send, setStatus, read
     const hints = {
       "reset-design-help": withProfiles
         ? `Resets every Design setting of ${languageName(readEditedProfile().language)}, including ones this theme hides,`
-          + " and switches it back to the Default theme. It also resets the popup size, scale, toolbar position,"
-          + " source highlighting and Custom CSS and JavaScript for every language. Reading and your library stay unchanged."
+          + " and switches it back to the Default theme. It also resets Custom CSS and JavaScript for every language."
+          + " Reading and your library stay unchanged."
         : null,
       "lookup-counts-reset-help": withProfiles
         ? "Every word in every language starts again from zero; your next lookup of it counts as 1. Dictionaries,"

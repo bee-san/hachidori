@@ -361,17 +361,20 @@ test("shared settings say All languages once the records have profiles, and the 
     || document.querySelector(`label[for="${id}"]`)?.nextElementSibling?.matches("[data-scope-note]")
     // A control with a hint has the note as the hint's last line.
     || el(el(id).getAttribute("aria-describedby")?.split(" ")[0] ?? "")?.querySelector("[data-scope-note]"));
-  for (const id of ["opt-popup-width", "opt-popup-height", "opt-popup-scale", "opt-popup-toolbar", "opt-source-highlight",
-    "opt-custom-popup-css", "opt-popup-nesting-depth", "opt-smaller-anki-cards", "opt-anki-url"]) {
+  for (const id of ["opt-hover-enabled", "opt-custom-popup-css", "opt-smaller-anki-cards", "opt-anki-url"]) {
     assert.ok(noted(id), id);
   }
   assert.ok(document.querySelector("#user-scripts > .card-head > [data-scope-note]"), "user scripts are shared");
-  for (const id of ["opt-scan-length", "opt-popup-opacity", "opt-popup-columns"]) assert.equal(noted(id), false, id);
-  const legend = text => [...document.querySelectorAll("legend")].find(node => node.textContent === text);
-  for (const text of ["Activation", "Popup closing", "Search page"]) {
-    assert.ok(legend(text).nextElementSibling.matches("[data-scope-note]"), text);
+  // Activation and the popup's size and behaviour are the profile's own (docs/profiles.md 7).
+  for (const id of ["opt-scan-length", "opt-popup-opacity", "opt-popup-columns", "opt-popup-width", "opt-popup-height",
+    "opt-popup-scale", "opt-popup-toolbar", "opt-source-highlight", "opt-popup-nesting-depth", "opt-scan-delay"]) {
+    assert.equal(noted(id), false, id);
   }
-  assert.equal(legend("Scanning").nextElementSibling.matches("[data-scope-note]"), false);
+  const legend = text => [...document.querySelectorAll("legend")].find(node => node.textContent === text);
+  assert.ok(legend("Search page").nextElementSibling.matches("[data-scope-note]"));
+  for (const text of ["Activation", "Popup closing", "Scanning"]) {
+    assert.equal(legend(text).nextElementSibling.matches("[data-scope-note]"), false, text);
+  }
   for (const id of ["updates", "keybinds", "backup", "sharing"]) {
     assert.ok(el(id).querySelector(".card-head [data-scope-note]"), id);
   }

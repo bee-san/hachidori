@@ -252,6 +252,7 @@ async function createHarness(kanjiClickDictionary = { title: "Generic", kind: "t
     },
     popupAt(depth = 0) { return levels[depth]?.popup; },
     hideTimerPending() { return hideTimer !== null; },
+    readerOption(key) { return options[key]; },
     cursorExitTimerPending() { return cursorExitTimer !== null; },
     setOverlayMode(value) { overlayMode = value === true; },
     selectionDragging() { return selectionDragActive; },

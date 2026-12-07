@@ -110,7 +110,7 @@ test("configuration lists the button actions and the custom buttons", async () =
 
 test("each language keeps its stored and effective settings, selected theme, scripts and pack defaults", async () => {
   const stored = structuredClone(STORED);
-  stored.options = { revision: 7, experimental: { multipleLanguages: true },
+  stored.options = { revision: 7, experimental: { multipleLanguages: true }, activationKey: "Alt",
     anki: { apiKey: "profile-key" }, customPopupCss: ".custom { color: red; }",
     userScripts: [{ id: "layout", name: "Layout", enabled: false, javascript: "const label = '猫';",
       css: ".word { display: block; }", store: { slug: "layout", version: "1.2.0" } }],
@@ -118,7 +118,7 @@ test("each language keeps its stored and effective settings, selected theme, scr
       { id: "ja", language: "ja", settings: { popupTheme: "crystal", popupThemeVariant: "blue" }, packSettings: {} },
       { id: "ar", language: "ar", settings: { showPitchAccentColors: true, maxResults: 8 }, packSettings: {} },
       { id: "zz", language: "zz", settings: {}, packSettings: { preserved: true } },
-      { id: "p-video", language: "ja", name: "Video", settings: {}, packSettings: {} },
+      { id: "p-video", language: "ja", name: "Video", settings: { lookupMode: "hover", popupWidthPx: 400 }, packSettings: {} },
     ] };
   stored.languageSelection = { revision: 2, activeProfileId: "ar", autoSwitch: true,
     rules: [{ profileId: "ar", conditions: [{ type: "domain", value: "example.com" }, { type: "modifier", key: "Alt" }] }] };
@@ -133,6 +133,12 @@ test("each language keeps its stored and effective settings, selected theme, scr
   const [ja, ar, missing, video] = config.profiles;
   // A copied profile is reported with its id, language and name (docs/profiles.md 2).
   assert.deepEqual([video.id, video.language, video.name], ["p-video", "ja", "Video"]);
+  // Each profile reports its own activation and popup size, and the key every
+  // profile started from while it was global (docs/profiles.md 7).
+  assert.deepEqual([video.effectiveOptions.lookupMode, video.effectiveOptions.activationKey, video.effectiveOptions.popupWidthPx],
+    ["hover", "Alt", 400]);
+  assert.deepEqual([ja.effectiveOptions.lookupMode, ja.effectiveOptions.activationKey, ja.effectiveOptions.popupWidthPx],
+    ["activationSticky", "Alt", 560]);
   assert.deepEqual(ja.theme, { selected: "crystal", renderer: "crystal", variant: "blue" });
   assert.equal(ar.packAvailable, true);
   assert.equal(ar.settings.showPitchAccentColors, true);

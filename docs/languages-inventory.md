@@ -25,19 +25,19 @@ requires, or the pack field that replaces a hard-coded Japanese value.
 | `googleDocs` (true) | Reading → Scanning → Look up words in Google Docs | None | G; the imposter takes the run's direction |
 | `personalDictionaryEnabled` (true) | Dictionaries → Personal dictionary | Personal package is Japanese by invariant | P; personal dictionary per language (15) |
 | `showNoResultNotice` (true) | Dictionaries → Personal dictionary | None | P |
-| `lookupMode` (activationSticky) | Reading → Activation | None | G |
-| `activationKey` (Shift) | Reading → Activation | None | G |
-| `definitionLookupMode` (inherit) | Reading → Activation | None | G |
-| `scanDelayMs` (0) | Reading → Activation | Hint "hover over Japanese text" | G; hint names the language |
-| `definitionScanDelayMs` (null) | Reading → Activation | None | G |
-| `popupHideDelayMs` (160) | Reading → Activation | None | G |
-| `hidePopupOnCursorExit` (false) | Reading → Activation | None | G |
-| `hidePopupOnCursorExitDelayMs` (160) | Reading → Activation | None | G |
+| `lookupMode` (activationSticky) | Reading → Activation | None | P; how a profile is read ([profiles.md](profiles.md) 7) |
+| `activationKey` (Shift) | Reading → Activation | None | P; how a profile is read ([profiles.md](profiles.md) 7) |
+| `definitionLookupMode` (inherit) | Reading → Activation | None | P; how a profile is read ([profiles.md](profiles.md) 7) |
+| `scanDelayMs` (0) | Reading → Activation | Hint "hover over Japanese text" | P; hint names the language |
+| `definitionScanDelayMs` (null) | Reading → Activation | None | P; how a profile is read ([profiles.md](profiles.md) 7) |
+| `popupHideDelayMs` (160) | Reading → Activation | None | P; how a profile is read ([profiles.md](profiles.md) 7) |
+| `hidePopupOnCursorExit` (false) | Reading → Activation | None | P; how a profile is read ([profiles.md](profiles.md) 7) |
+| `hidePopupOnCursorExitDelayMs` (160) | Reading → Activation | None | P; how a profile is read ([profiles.md](profiles.md) 7) |
 | `showMetadataOnlyResults` (false) | Reading → Results | Frequency/pitch-only terms; text themes turn it off (`DEFINITION_ONLY_RENDERERS`, content.js) | P |
-| `popupNestingMaxDepth` (10) | Reading → Child popups | None | G |
+| `popupNestingMaxDepth` (10) | Reading → Child popups | None | P; how a profile is read ([profiles.md](profiles.md) 7) |
 | `popupTheme` (default) | Design → Theme Store | Themes hard-code Japanese typography | P |
 | `popupThemeVariant` (auto) | Design → Colours | None | P |
-| `popupToolbarPosition` (auto) | Design | None | G (geometry) |
+| `popupToolbarPosition` (auto) | Design | None | P; how a profile is read ([profiles.md](profiles.md) 7) |
 | `customPopupCss` ("") | Design → Custom CSS | None | G; can target `[data-hd-language]` |
 | `userScripts` ([]) | Advanced → User scripts; replaced `customPopupJavascript` (Design → Custom JavaScript), which migrates into it | None | G |
 | `customLinks` ([]) | derived from `customButtons` | `%w`, `%r` word and reading | P (derived) |
@@ -48,11 +48,11 @@ requires, or the pack field that replaces a hard-coded Japanese value.
 | `smallerAnkiCards` (false) | Anki | Help mentions furigana | G |
 | `youtubeMining` (true) | Anki → Video mining → YouTube mining | None | G; captions take their track's language (8.5) |
 | `experimental` (flags) | Advanced → Experimental | Netflix flag text says Japanese subtitles | G; Netflix uses pack `bcp47` (8.5); `multipleLanguages` reveals Advanced → Languages and, off, makes lookups Japanese (16.3) |
-| `popupWidthPx` (560) | Design | None | G (geometry) |
-| `popupHeightPx` (420) | Design | None | G |
-| `popupScalePercent` (100) | Design | None | G |
+| `popupWidthPx` (560) | Design | None | P; how a profile is read ([profiles.md](profiles.md) 7) |
+| `popupHeightPx` (420) | Design | None | P; how a profile is read ([profiles.md](profiles.md) 7) |
+| `popupScalePercent` (100) | Design | None | P; how a profile is read ([profiles.md](profiles.md) 7) |
 | `popupOpacityPercent` (85) | Design (theme-declared) | None | P |
-| `sourceHighlightEnabled` (true) | Design | None | G |
+| `sourceHighlightEnabled` (true) | Design | None | P; how a profile is read ([profiles.md](profiles.md) 7) |
 | `showPopupAudioButton` (true) | Audio | None | P |
 | `popupColumns` (1) | Design (Default) | None | P |
 | `videoAudioFormat` (mp3) | Anki → Video mining | Shared by YouTube and Netflix | G; media encoding is independent of the language |

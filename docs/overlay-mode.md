@@ -53,7 +53,9 @@ normal first-install preferences plus:
   backup, reads on hover: an unlinked worker stores `lookupMode: "hover"` in one
   ordinary revisioned write when it starts, a restore writes it with the restored
   settings, and a linked overlay composes it from its local record and keeps it
-  on Unlink.
+  on Unlink. Once the records have Hachidori's own profiles, the mode is each
+  profile's ([profiles.md 7.1](profiles.md#71-reader-settings)): each one that
+  never chose gets hover, in a write of its own.
 - **Timing:** seeding runs on worker start, not in `chrome.runtime.onInstalled`,
   because an embedding host may never fire that event.
 - **Setup:** `onInstalled` does not create a setup record or open `startup.html`,
