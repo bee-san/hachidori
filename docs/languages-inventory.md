@@ -95,6 +95,7 @@ requires, or the pack field that replaces a hard-coded Japanese value.
 | `showPitchAccentText` (true) | Design | Downstep text over kana | P; requires `pitchAccent`, neutral false |
 | `showPitchAccentPosition` (true) | Design | Downstep number | P; requires `pitchAccent`, neutral false |
 | `showPitchAccentGraph` (false) | Design | Mora graph | P; requires `pitchAccent`, neutral false |
+| `pitchAccentLongEi` (false) | Design → Show えい as a long vowel | Kana: an い after an え-row mora | P; requires `pitchAccent`, neutral false |
 | `showPitchAccentColors` (false) | Design | jp-mining-note pitch colours | P; requires `pitchAccent`, neutral false |
 | `hidePopupGrammarTags` (true) | Design → Show grammar tags | Tag vocabulary of the dictionaries | P |
 | `kanjiClickDictionary` ("") | Design → Clicked-kanji dictionary | Han characters open the kanji view | P; requires `characterView`, neutral ""; label from pack |
