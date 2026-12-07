@@ -267,16 +267,9 @@ export function createAnkiDefinitionRenderer(document, request, filenameFor,
     return { root, list, rtlRules, mixed };
   }
 
-  // `passage` is the popup's selected text, bold in the field ({glossary-selection}).
-  return async ({ dictionary, firstOnly = false, brief = false, noDictionary = false, plain = false, passage = null }) => {
-    let selected = [...groups].filter(([name]) => dictionary === undefined || name === dictionary);
-    if (firstOnly) selected = selected.slice(0, 1);
-    if (!selected.length) return "";
-    if (plain) return plainDefinition(selected, noDictionary);
-    const pending = [];
-    const { root, list, rtlRules, mixed } = glossaryRoot(selected.map(([name]) => name));
-    // One item per term-bank row, as Yomitan's {glossary} template emits: note
-    // types page by li[data-dictionary] and pad any nested list (#359).
+  // One item per term-bank row, as Yomitan's {glossary} template emits: note
+  // types page by li[data-dictionary] and pad any nested list (#359).
+  function appendPages(list, selected, { brief, noDictionary, pending, rtlRules, mixed }) {
     for (const [name, glossaries] of selected) {
       for (const glossary of glossaries) {
         const page = inert.createElement("li");
@@ -286,6 +279,17 @@ export function createAnkiDefinitionRenderer(document, request, filenameFor,
         list.append(page);
       }
     }
+  }
+
+  // `passage` is the popup's selected text, bold in the field ({glossary-selection}).
+  return async ({ dictionary, firstOnly = false, brief = false, noDictionary = false, plain = false, passage = null }) => {
+    let selected = [...groups].filter(([name]) => dictionary === undefined || name === dictionary);
+    if (firstOnly) selected = selected.slice(0, 1);
+    if (!selected.length) return "";
+    if (plain) return plainDefinition(selected, noDictionary);
+    const pending = [];
+    const { root, list, rtlRules, mixed } = glossaryRoot(selected.map(([name]) => name));
+    appendPages(list, selected, { brief, noDictionary, pending, rtlRules, mixed });
     root.append(list);
     if (passage) globalThis.HDGlossary.boldGlossaryPassage(list.querySelectorAll(".gsm-hoshidicts-glossary-content"), passage);
     appendStyles(root, selected);
