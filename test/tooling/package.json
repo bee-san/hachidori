@@ -28,7 +28,7 @@
     "install:firefox": "node ../run.mjs install-firefox"
   },
   "devDependencies": {
-    "@puppeteer/browsers": "3.2.6",
+    "@puppeteer/browsers": "3.3.1",
     "darkreader": "4.9.135",
     "eslint": "10.15.0",
     "globals": "17.14.0",
