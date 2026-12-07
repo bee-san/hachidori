@@ -1657,6 +1657,38 @@
     return null;
   }
 
+  // A site as a Website domain rule lists it: the host without a leading
+  // "www.", which the rule matches anyway.
+  function siteDomain(hostname) {
+    return hostname.toLowerCase().replace(/^www\./u, "");
+  }
+
+  /**
+   * The rules after "Use this profile on this site" (docs/profiles.md 10):
+   * the site leaves the other profiles' website rules and joins this
+   * profile's, or gets one. `site` is the page's `{hostname, href}`. When an
+   * earlier rule would still pick another profile there, the site's rule
+   * goes first instead.
+   */
+  function rulesWithSiteProfile(selection, profileIds, profileId, site) {
+    const domain = siteDomain(site.hostname);
+    const websiteRule = rule => rule.conditions.length === 1 && rule.conditions[0].type === "domain";
+    const listing = (rule, domains) => ({ profileId: rule.profileId, conditions: [{ type: "domain", value: domains.join(", ") }] });
+    const others = (normaliseLanguageSelection(selection).rules ?? []).flatMap(rule => {
+      if (!websiteRule(rule) || rule.profileId === profileId) return [rule];
+      const listed = ruleDomains(rule.conditions[0].value);
+      const kept = listed.filter(entry => entry !== domain);
+      if (kept.length === listed.length) return [rule];
+      return kept.length === 0 ? [] : [listing(rule, kept)];
+    });
+    const picks = rules => matchProfileRule({ rules }, profileIds, { ...site, modifiers: [], popupLevel: 0 }) === profileId;
+    if (picks(others)) return others;
+    const own = others.findIndex(rule => rule.profileId === profileId && websiteRule(rule));
+    const joined = own < 0 ? [...others, listing({ profileId }, [domain])]
+      : others.map((rule, index) => index === own ? listing(rule, [...ruleDomains(rule.conditions[0].value), domain]) : rule);
+    return picks(joined) ? joined : [listing({ profileId }, [domain]), ...others];
+  }
+
   // Advanced → Experimental features → Multiple languages (section 16.3).
   function languagesEnabled(storedOptions) {
     return normaliseExperimental(plainObject(storedOptions)?.experimental).multipleLanguages === true;
@@ -1720,5 +1752,6 @@
     LANGUAGE_SELECTION_KEY, normaliseLanguageSelection, activeProfileId, languagesEnabled,
     profilesEnabled, profileUsable, japaneseProfileId, profileName, applyProfileNamePatch,
     PROFILE_RULE_MODIFIERS, PROFILE_RULE_COMPARISONS, normaliseProfileRules, matchProfileRule,
+    siteDomain, rulesWithSiteProfile,
   };
 }());
