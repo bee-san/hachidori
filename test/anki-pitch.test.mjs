@@ -73,6 +73,18 @@ test("explicit patterns take precedence over the native placeholder position and
   assert.deepEqual([...kana.querySelectorAll(".pronunciation-graph-tail")].map(node => node.dataset.pitch), ["low", "high", "low"]);
 });
 
+test("a pitch's own pronunciation labels the kana graph and leaves the levels to its position (#810)", async () => {
+  const pitches = [group([pitch(0, "LHHLLL ショーコーグン"), pitch(0, "3 ショーコーグン")])];
+  const kana = await render("しょうこうぐん", pitches, "pitch-accent-graphs-jj");
+  assert.deepEqual([...kana.querySelectorAll("svg")].map(svg => [...svg.querySelectorAll("text")]
+    .map(node => node.textContent).join("")), ["ショーコーグン", "ショーコーグン"]);
+  const root = await render("しょうこうぐん", pitches);
+  assert.deepEqual([...root.querySelectorAll("svg")].map(svg => [...svg.querySelectorAll(".pronunciation-graph-dot")]
+    .map(dot => dot.getAttribute("cy"))), Array(2).fill(["75", "25", "25", "75", "75", "75"]));
+  assert.deepEqual([...root.querySelectorAll("svg")].map(svg => svg.getAttribute("aria-label")),
+    ["しょうこうぐん: pitch accent LHHLLL", "しょうこうぐん: pitch accent 3"]);
+});
+
 test("absent, transcription-only, empty and invalid pitch data leave graph fields empty", async () => {
   for (const [reading, pitches] of [["たべる", []], ["たべる", [{ ...group([]), transcriptions: ["tabeɾɯ"] }]],
     ["", [group([pitch(0)])]], ["たべる", [group([pitch(-1), pitch(4), pitch(1.5), pitch(0, "HL"), pitch(0, "HXL"), pitch(0, "LHHHH")])]]]) {
