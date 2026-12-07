@@ -558,12 +558,14 @@ async function seedOverlayModeOptions() {
   await sharingReady;
   await serialiseStorage(async () => {
     if (sharingLinked) return;
-    // One write for each profile that never chose (docs/profiles.md 7.1).
-    for (const profileId of profilesWithoutLookupMode((await readDictionaryStorage()).options)) {
+    // One write for each profile that never chose (docs/profiles.md 7.1), in
+    // turn: each write is checked against the revision the one before it left.
+    await profilesWithoutLookupMode((await readDictionaryStorage()).options).reduce(async (written, profileId) => {
+      await written;
       const { options } = await readDictionaryStorage();
       await WORKER_HANDLERS.hd_options_write({ target: WORKER_TARGET, type: "hd_options_write", requestId: null,
         baseRevision: optionsRevision(options), profileId, options: { lookupMode: OVERLAY_MODE_OPTIONS.lookupMode } });
-    }
+    }, Promise.resolve());
   });
 }
 
