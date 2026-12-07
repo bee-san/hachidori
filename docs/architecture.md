@@ -2224,11 +2224,20 @@ that KANJIDIC lacks, among them numerals and letters (２ ふた, so ２人 is
 ２(ふた)人(り)), and its compound readings. A compound reads either one part per
 character, as 日本 に|ほん, which splits 日本 and 日本語 にほんご, or as a whole, as
 今日 きょう, which keeps one ruby inside its run: 今日中 きょうじゅう is
-今日(きょう)中(じゅう). Where several splits read, those that read the most
+今日(きょう)中(じゅう). A compound reads with rendaku too (助太刀 すけだち is
+助(すけ)太刀(だち)). Where several splits read, those that read the most
 characters by compounds count, as Jitendex reads a known compound before its
 characters, so 河原者 かわらもの is 河原(かわら)者(もの) although 河 か and 原 わら
-also read it; two that read as many keep one ruby, as does a run that kanwa
-cannot read either (景色 けしき). A run that KANJIDIC reads keeps that split, so
+also read it; two that read as many keep one ruby. A run of kanji that kanwa
+reads only as one whole compound (文字 もじ), or cannot read, is read a third
+time (#789): every kanji by its forms but one block of the run, which takes the
+rest of the reading, so 景色 けしき is 景(け)色(しき), 親父 おやじ is 親(おや)父(じ)
+and 乳母車 うばぐるま is 乳母(うば)車(ぐるま). The shortest block that reads counts
+(目論見 もくろみ is 目(もく)論(ろ)見(み)); a form that is only the start of a longer
+one, such as a kun'yomi's stem without its okurigana (明 あ of あ.かり), does not
+count unless it is an ichidan stem (見 み of み.る), so 明日 あした keeps one ruby,
+as does a run that two blocks of one length read (河原 かわら) or none reads (今日
+きょう). Digits and letters keep kanwa's reading. A run that KANJIDIC reads keeps that split, so
 印度 インド stays 印(イン)度(ド) though kanwa reads it as a whole, and 日本 にっぽん
 stays 日(にっ)本(ぽん). Every other reply is unchanged. `extension/vendor/kanjidic/kanji-readings.json`
 and `extension/vendor/kanwa/kanwa-readings.json` hold the readings; the engine

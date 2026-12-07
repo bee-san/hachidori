@@ -415,7 +415,8 @@ function withDefinitionTags(reply) {
 // renderer makes alone: where the kana leave more than one split, the one that
 // reads (#459), and each run of kanji read one kanji at a time (#605), where
 // KANJIDIC's readings read none by Jitendex kanwa's readings and compounds as
-// well (#641). Every other reply stays as the engine wrote it. The readings
+// well (#641), then with one block of the run taking the rest of the reading
+// (#789). Every other reply stays as the engine wrote it. The readings
 // tables are imported and indexed as the engine starts (startEngine), so the
 // first lookup need not wait for them, and kept for the worker's life; each
 // kanji's readings are derived as it is needed.

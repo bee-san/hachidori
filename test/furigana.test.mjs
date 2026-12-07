@@ -3,7 +3,8 @@
 // the split whose kanji runs read by their KANJIDIC readings wins, if it is the
 // only one. Each run of kanji is then read one kanji at a time where exactly
 // one split of its reading reads (#605), and a run that no split reads by
-// KANJIDIC is read again with Jitendex kanwa's readings and compounds (#641).
+// KANJIDIC is read again with Jitendex kanwa's readings and compounds (#641),
+// then with one block of it taking the rest of the reading (#789).
 // The engine adds the result to the lookup reply; the popup, Anki and the API
 // read it through termFurigana.
 import assert from "node:assert/strict";
@@ -170,13 +171,48 @@ test("the shipped kanwa table matches its source record, adds only readings KANJ
   for (const [expression, reading, expected] of [...BY_KANWA.slice(0, 4),
     // 回 keeps KANJIDIC's かい beside kanwa's めぐ.る.
     ["１回", "いっかい", [["１", "いっ"], ["回", "かい"]]],
-    // 輪回 starts like the compound 輪廻 りん|ね but is not it.
-    ["輪回", "りんね", null],
+    // 輪回 starts like the compound 輪廻 りん|ね but is not it; 回 takes the ね
+    // that 輪 leaves (#789).
+    ["輪回", "りんね", [["輪", "りん"], ["回", "ね"]]],
     // 々 repeats a character that kanwa gives a reading (予 かね.て).
     ["予々", "かねがね", [["予", "かね"], ["々", "がね"]]],
     // The second Ｐ reads at another place in the reading than the first.
     ["ＰＩＰ", "ピーアイピー", [["Ｐ", "ピー"], ["Ｉ", "アイ"], ["Ｐ", "ピー"]]]]) {
     assert.deepEqual(pairs(kanjiFurigana(expression, reading, kanjiReadings, kanwa)), expected, expression);
+  }
+});
+
+// A run of kanji that neither table splits gives one block of it the rest of
+// the reading, the shortest block that reads (#789). A compound read with
+// rendaku reads by kanwa (助太刀 with 太刀 たち).
+const BY_REMAINDER = [
+  ["文字", "もじ", [["文", "も"], ["字", "じ"]]],
+  ["浮気", "うわき", [["浮", "うわ"], ["気", "き"]]],
+  ["親父", "おやじ", [["親", "おや"], ["父", "じ"]]],
+  ["景色", "けしき", [["景", "け"], ["色", "しき"]]],
+  ["懺悔", "ざんげ", [["懺", "ざん"], ["悔", "げ"]]],
+  ["目論見", "もくろみ", [["目", "もく"], ["論", "ろ"], ["見", "み"]]],
+  // The shortest block is 所, as 余 reads よ; the issue asked for 余所(よそ), which
+  // takes a list of jukujikun that neither table is.
+  ["余所者", "よそもの", [["余", "よ"], ["所", "そ"], ["者", "もの"]]],
+  ["寝坊助", "ねぼすけ", [["寝", "ね"], ["坊", "ぼ"], ["助", "すけ"]]],
+  ["助太刀", "すけだち", [["助", "すけ"], ["太刀", "だち"]]],
+  ["乳母車", "うばぐるま", [["乳母", "うば"], ["車", "ぐるま"]]],
+  ["血反吐", "ちへど", [["血", "ち"], ["反", "へ"], ["吐", "ど"]]],
+];
+
+test("a run of kanji that neither table splits gives one block of it the rest of the reading", () => {
+  const read = path => JSON.parse(readFileSync(new URL(`../extension/vendor/${path}`, import.meta.url)));
+  const kanjiReadings = createKanjiReadings(read("kanjidic/kanji-readings.json").readings);
+  const kanwa = createKanwaReadings(read("kanwa/kanwa-readings.json"), kanjiReadings);
+  for (const [expression, reading, expected] of BY_REMAINDER) {
+    assert.deepEqual(pairs(kanjiFurigana(expression, reading, kanjiReadings, kanwa)), expected, expression);
+  }
+  // null keeps one ruby: a kun'yomi's stem without its okurigana (明 あ of
+  // あ.かり) leaves no rest, nor does a run that no block reads (今日), and two
+  // blocks of one length read 河原 (河 as か with 原 わら, 原 as ら with 河 かわ).
+  for (const [expression, reading] of [["明日", "あした"], ["今日", "きょう"], ["河原", "かわら"]]) {
+    assert.equal(kanjiFurigana(expression, reading, kanjiReadings, kanwa), null, expression);
   }
 });
 

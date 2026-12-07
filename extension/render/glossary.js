@@ -726,14 +726,21 @@
       if (row >= 0) forms.add(stem + okurigana.slice(0, -1) + I_ROW_KANA[row]);
     }
     for (const form of [...forms]) {
-      const codePoint = form.codePointAt(0);
-      if (DAKUTEN_KANA.includes(form[0])) forms.add(String.fromCodePoint(codePoint + 1) + form.slice(1));
-      if (HANDAKUTEN_KANA.includes(form[0])) forms.add(String.fromCodePoint(codePoint + 2) + form.slice(1));
-      if (Object.hasOwn(ZI_ZU_KANA, form[0])) forms.add(ZI_ZU_KANA[form[0]] + form.slice(1));
+      for (const voiced of rendakuForms(form)) forms.add(voiced);
     }
     for (const form of [...forms]) {
       if (SOKUON_KANA.includes(form.at(-1))) forms.add(`${form.slice(0, -1)}っ`);
     }
+    return forms;
+  }
+
+  // A reading with rendaku: its first kana voiced (か が, は ば ぱ, ち じ).
+  function rendakuForms(reading) {
+    const codePoint = reading.codePointAt(0);
+    const forms = [];
+    if (DAKUTEN_KANA.includes(reading[0])) forms.push(String.fromCodePoint(codePoint + 1) + reading.slice(1));
+    if (HANDAKUTEN_KANA.includes(reading[0])) forms.push(String.fromCodePoint(codePoint + 2) + reading.slice(1));
+    if (Object.hasOwn(ZI_ZU_KANA, reading[0])) forms.push(ZI_ZU_KANA[reading[0]] + reading.slice(1));
     return forms;
   }
 
@@ -789,10 +796,12 @@
     };
   }
 
-  // A compound and its readings as createKanjiCompounds keeps them.
+  // A compound and its readings, each with rendaku too (助太刀 すけだち, as
+  // kanjiReadingForms gives a kanji), as createKanjiCompounds keeps them.
   function parseKanjiCompound(compound, readings) {
     const characters = Array.from(compound);
-    return { characters, readings: readings.split(" ").map((reading) => {
+    const forms = readings.split(" ").flatMap((reading) => [reading, ...rendakuForms(reading)]);
+    return { characters, readings: forms.map((reading) => {
       const parts = reading.split("|");
       let start = 0;
       const shares = parts.length === 1
@@ -807,13 +816,33 @@
   // `readings`, the character readings that KANJIDIC lacks (２ ふた, not 日 にち),
   // and `compounds` (createKanjiCompounds). `adds` tells whether kanwa gives a
   // character such a reading or names a compound that starts with it.
+  // `remainderReadings` are the forms readRemainderRun reads a character by.
   function createKanwaReadings({ readings, compounds }, kanjiReadings) {
     const known = createKanjiCompounds(compounds);
+    const kanwaReadings = createKanjiReadings(readings, kanjiReadings);
+    const remainder = new Map();
     return {
-      kanjiReadings: createKanjiReadings(readings, kanjiReadings),
+      kanjiReadings: kanwaReadings,
       compounds: known.at,
       adds: (character) => Object.hasOwn(readings, character) || known.starts(character),
+      remainderReadings: (character) => {
+        let forms = remainder.get(character);
+        if (forms === undefined) {
+          forms = remainderForms(kanwaReadings(character));
+          remainder.set(character, forms);
+        }
+        return forms;
+      },
     };
+  }
+
+  // A kanji's forms without those that are only the start of a longer one, such
+  // as a kun'yomi's stem without its okurigana (明 あ of あ.かり, 浮 う of う.く),
+  // which a word's reading starts with too easily for readRemainderRun to give
+  // the rest to another kanji. An ichidan verb's stem stays (見 み of み.る).
+  function remainderForms(forms) {
+    return new Set([...forms].filter((form) => forms.has(`${form}る`)
+      || ![...forms].some((other) => other.length > form.length && other.startsWith(form))));
   }
 
   // How a run of kanji reads as `reading`: one form per character, in order.
@@ -892,6 +921,37 @@
     const split = read(0, 0);
     if (split === null) return null;
     return split.shares === AMBIGUOUS_SPLIT ? [] : [...split.shares, reading.length];
+  }
+
+  // How a run of kanji that KANJIDIC and kanwa read no split of reads (#789):
+  // each character by one of its `remainderReadings` (createKanwaReadings) but
+  // one block of characters, which takes the rest of the reading, as with
+  // jukujikun or a reading the tables lack: 景色 けしき is 景(け)色(しき) and
+  // 乳母車 うばぐるま is 乳母(うば)車(ぐるま). The shortest block that reads counts
+  // (目論見 もくろみ is 目(もく)論(ろ)見(み), not 目(もく)論見(ろみ)). readKanwaRun's
+  // result, with null after the first character of the block; null where no
+  // block reads, or more than one split with the shortest one does.
+  function readRemainderRun(characters, reading, remainderReadings) {
+    for (let length = 1; length < characters.length; length += 1) {
+      let found = null;
+      for (let start = 0; start + length <= characters.length; start += 1) {
+        const before = characters.slice(0, start);
+        const after = characters.slice(start + length);
+        for (let blockStart = 0; blockStart < reading.length; blockStart += 1) {
+          const head = readKanjiRun(before, reading.slice(0, blockStart), remainderReadings);
+          if (head === null) continue;
+          for (let blockEnd = blockStart + 1; blockEnd <= reading.length; blockEnd += 1) {
+            const tail = readKanjiRun(after, reading.slice(blockEnd), remainderReadings);
+            if (tail === null) continue;
+            if (found !== null || head.length === 0 || tail.length === 0) return null;
+            found = [...head.slice(0, -1), blockStart, ...Array(length - 1).fill(null),
+              ...tail.map((share) => blockEnd + share)];
+          }
+        }
+      }
+      if (found !== null) return found;
+    }
+    return null;
   }
 
   // readKanwaRun's best split so far, `found`, against the one that starts with
@@ -1017,16 +1077,27 @@
   // (createKanwaReadings), a run that no split reads by `kanjiReadings` is read
   // again with kanwa's readings and compounds (#641): 日本 にほん is 日(に)本(ほん),
   // ２人 ふたり is ２(ふた)人(り), and a compound read as a whole keeps one ruby
-  // inside its run (今日中 きょうじゅう is 今日(きょう)中(じゅう)). A run that no split
-  // reads, such as jukujikun that kanwa does not list (景色 けしき), or that more
-  // than one does, keeps one ruby. `segments` itself where no run splits.
+  // inside its run (今日中 きょうじゅう is 今日(きょう)中(じゅう)). A run of kanji
+  // that kanwa reads only as a whole or not at all is read a third time with one
+  // block taking the rest of the reading (#789, readRemainderRun): 景色 けしき is
+  // 景(け)色(しき). A run that no split reads, or that more than one does, keeps
+  // one ruby. `segments` itself where no run splits.
   function splitKanjiRuns(segments, kanjiReadings, kanwa = null) {
     const split = segments.flatMap((segment) => {
       const characters = Array.from(segment.text);
       if (characters.length < 2 || !segment.reading) return [segment];
       const reading = toHiragana(segment.reading);
-      const bounds = readKanjiRun(characters, reading, kanjiReadings)
-        ?? (kanwa === null ? null : readKanwaRun(characters, reading, kanwa));
+      let bounds = readKanjiRun(characters, reading, kanjiReadings);
+      if (bounds === null && kanwa !== null) {
+        bounds = readKanwaRun(characters, reading, kanwa);
+        // Where kanwa reads a run of kanji only as a whole compound (文字 もじ),
+        // or not at all, a split with one block read as a whole goes further.
+        // Digits and letters keep kanwa's reading (ＣＤ-ＲＯＭ).
+        if ((bounds === null || (bounds.length > 0 && bounds.slice(1, -1).every((share) => share === null)))
+          && characters.every((character) => HAN_CHARACTER_PATTERN.test(character))) {
+          bounds = readRemainderRun(characters, reading, kanwa.remainderReadings) ?? bounds;
+        }
+      }
       if (!(bounds?.length > 0)) return [segment];
       // A segment from each share's start to the next; a compound read as a
       // whole has no share of its own after its first character.
@@ -1046,7 +1117,7 @@
   // null where that is its local split (segmentFurigana): where the kana alone
   // leave more than one split, the one that reads (#459), and each run of
   // kanji read one kanji at a time (#605), by `kanwa` (createKanwaReadings) as
-  // well where KANJIDIC's readings read none (#641).
+  // well where KANJIDIC's readings read none (#641, #789).
   function kanjiFurigana(expression, reading, kanjiReadings, kanwa = null) {
     const local = distributeFurigana(expression, reading);
     const segments = local ?? distributeFurigana(expression, reading, kanjiReadings);
