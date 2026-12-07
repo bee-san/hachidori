@@ -112,11 +112,11 @@ The user interface stays in English.
 
 | Scope | What | Why |
 | --- | --- | --- |
-| Profile | Dictionaries enabled, their order and tab groups; scan length, maximum results, the language text gate, personal-dictionary switches, metadata-only results; frequency sorting and its dictionary; definition blur; word highlighting; lookup-count display; Anki Templates; pronunciation sources, autoplay and the audio button; popup theme, colours, opacity, columns and every Design content setting; custom buttons and links; the clicked-character dictionary; pack settings | These differ by language: a Japanese and an English dictionary, a JLPT deck and a vocabulary deck, a Japanese and an English voice. |
+| Profile | Dictionaries enabled, their order and tab groups; scan length, maximum results, the language text gate, personal-dictionary switches, metadata-only results; frequency sorting and its dictionary; definition blur; word highlighting; lookup-count display; Anki Templates; pronunciation sources, autoplay and the audio button; popup theme, colours, opacity, columns and every Design content setting; custom buttons and links; the clicked-character dictionary; pack settings; lookup mode, activation key and delays; hide-on-exit; child-popup mode and nesting depth; popup width, height, scale and toolbar position; source highlight ([profiles.md 7.1](profiles.md#71-reader-settings)) | These differ by language or by where one reads: a Japanese and an English dictionary, a JLPT deck and a vocabulary deck, a Japanese and an English voice, no key on a video site and Shift elsewhere. |
 | Language | Personal dictionary source and its package; lookup counts; words marked known or ignored | They are facts about words of a language, shared by every profile of it. |
 | Package | Title, files, revision, update source and schedule, display name, favourite, source and target language | A dictionary is one thing however many profiles use it. |
 | Installation | Active profile; automatic switching; language rules | Each browser, and GameSentenceMiner's overlay, reads its own language. |
-| Global | Enable lookups; Google Docs; lookup mode, activation key and delays; hide-on-exit; nesting depth; keybinds; popup width, height, scale and toolbar position; source highlight; Custom CSS and JavaScript; AnkiConnect address and key; smaller Anki cards; YouTube mining; experimental flags; memory and storage modes; automatic backups; the update schedule; sharing; search button | They describe the reader's hands, screen and machine, not a language. |
+| Global | Enable lookups; Google Docs; keybinds; Custom CSS and JavaScript; AnkiConnect address and key; smaller Anki cards; YouTube mining; experimental flags; memory and storage modes; automatic backups; the update schedule; sharing; search button | They describe the reader's machine, not a language or a way of reading. |
 
 Appendix A lists every option key with its scope and reason.
 
@@ -132,11 +132,10 @@ is added.
 {
   "revision": 57,
   "hoverEnabled": true,
-  "lookupMode": "activationSticky",
   "keybinds": [],
   "anki": {"url": "http://127.0.0.1:8765", "apiKey": ""},
   "profiles": [
-    {"id": "ja", "language": "ja", "settings": {"scanLength": 16, "popupTheme": "jl", "anki": {"templates": []}}, "packSettings": {}},
+    {"id": "ja", "language": "ja", "settings": {"scanLength": 16, "lookupMode": "activationSticky", "popupTheme": "jl", "anki": {"templates": []}}, "packSettings": {}},
     {"id": "ar", "language": "ar", "settings": {"scanLength": 16, "popupTheme": "jl"}, "packSettings": {"vowelMarks": "hide"}}
   ]
 }
@@ -2155,10 +2154,9 @@ language** (with Multiple languages on) and in every theme.
 ## 21. Known limits
 
 - The user interface is English; only content follows the language.
-- The activation key and the other scanning settings are global (section 3),
-  so a rule cannot give a site its own scanning key yet; several profiles of
-  one language, such as a monolingual one on the page and a bilingual one in
-  nested popups, come with Profiles ([profiles.md](profiles.md)).
+- Several profiles of one language, such as a monolingual one on the page
+  and a bilingual one in nested popups, and a site's own activation key come
+  with Profiles ([profiles.md](profiles.md)).
 - Recommended dictionaries for other languages are links, not one-click
   installs.
 - Downgrading is not supported once a second language is added: older builds

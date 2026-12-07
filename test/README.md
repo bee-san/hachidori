@@ -332,7 +332,7 @@ wasm module or the fixtures are missing.
 | `recommended.mjs` | The five trusted recommendations, the shared dictionary-group module, and the Settings installer. |
 | `settings.mjs`, `library.mjs` | Settings navigation, reader controls and autosave; library management, groups, removal, batch imports that wait for a busy engine, retry and cancel, and MDX imports. |
 | `startup.mjs`, `design.mjs`, `source-highlight.mjs` | The startup page (welcome, installer runs, recovery, practice, visual novel scenes), the Design preview, source highlighting. |
-| `content.mjs`, `content-harness.mjs`, `content-*.mjs` | The real `content.js`, with `content-dictionaries.js` and `content-scan.js`, in jsdom pages: stale kanji replies; popup visibility, fullscreen hosts, failures and option revisions; the popup's closed shadow root, with Custom JavaScript's bridge or without it and for a lookup that starts before the stored options arrive (#645), and the open one the search page's frame gives saved Custom JavaScript (#644); lookup counts; blur, which a first result without definitions never takes (#620); scanning and selections; activation, scan delays and keybinds; nested popups and media; Notes; the search page's docked results, looked up again when a lookup option such as #620's changes, its click lookups on the query and in the results (#656), and a search from the searched text's cursor resolving to the length its result matched (`content-search.mjs`). |
+| `content.mjs`, `content-harness.mjs`, `content-*.mjs` | The real `content.js`, with `content-dictionaries.js` and `content-scan.js`, in jsdom pages: stale kanji replies; popup visibility, fullscreen hosts, failures and option revisions; the popup's closed shadow root, with Custom JavaScript's bridge or without it and for a lookup that starts before the stored options arrive (#645), and the open one the search page's frame gives saved Custom JavaScript (#644); lookup counts; blur, which a first result without definitions never takes (#620); scanning and selections; activation, also a profile's own by website and held key (docs/profiles.md 7.2), scan delays and keybinds; nested popups and media; Notes; the search page's docked results, looked up again when a lookup option such as #620's changes, its click lookups on the query and in the results (#656), and a search from the searched text's cursor resolving to the length its result matched (`content-search.mjs`). |
 | `engine.mjs` → `engine-replacement.mjs` → `engine-updates.mjs` → `engine-library.mjs` → `engine-lookup.mjs` → `renderer.mjs` → `engine-restart.mjs` → `engine-storage.mjs` | One scenario on one engine: boot and relay, storage ownership and `hd_import`, atomic replacement, trusted recommended imports and managed updates, library state (migration, CAS ownership, titles, reloads), every read path and error path, the renderer against the engine's replies, `hd_remove`, the trained layout, a restart, then isolated imports, paged dictionaries and blob-backed IDBFS. |
 
 The fakes cover only the Chrome surface the extension actually touches:
@@ -601,8 +601,9 @@ These run separately:
   after them, covers Settings → Profiles (docs/profiles.md 9) in a
   Japanese-only installation: the section appears with its switch, Copy makes
   a named copy that Settings then shows, a name typed in the list is stored, a
-  website rule added there makes a lookup on that host use the copy, the
-  list's default choice applies without a rule, the `ja` profile cannot be
+  website rule added there makes a lookup on that host use the copy and its
+  own activation (no key there, the default profile's Shift without the
+  rule), the list's default choice applies without a rule, the `ja` profile cannot be
   removed while it has copies, and removing the copy returns the records to
   the single-profile shape. It saves the section in the light and dark
   palettes as `test/tmp/languages/profiles-light.png` and `profiles-dark.png`.

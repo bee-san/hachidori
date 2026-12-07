@@ -29,7 +29,7 @@ It arrives in three pull requests, each usable on its own:
 1. Named profiles, several per language, and the Profiles section with the
    rules (this page, sections 2-9).
 2. The activation and popup settings above as profile settings, so "no key on
-   Netflix, Shift elsewhere" works (section 10).
+   Netflix, Shift elsewhere" works (sections 7.1 and 7.2).
 3. The toolbar's quick switch (section 10).
 
 ## 1. Terms
@@ -143,7 +143,8 @@ hidden, with `#profiles` leading to Advanced, while the switch is off.
   name as its placeholder, written when it changes or on Enter, and restored
   by Escape;
 - the profile's language (shown when Multiple languages is on or a profile
-  reads another language), its dictionary count, and **Default** and
+  reads another language), its dictionary count, how it is activated
+  ("Hold Shift", or "No key"; section 7.1), and **Default** and
   **Settings shows** badges;
 - **Edit settings**, pressed as **Shown in Settings** for the edited profile,
   which makes it the profile every other section changes;
@@ -172,10 +173,73 @@ change rather than at each scan. Automatic switching from the page's language
 needs Multiple languages, and keeps the active profile when it already reads
 the page's language rather than moving to the language's first profile.
 
+### 7.1 Reader settings
+
+How a profile is read is its own: the activation key or button
+(`activationKey`), the lookup mode (`lookupMode`), the hover delays
+(`scanDelayMs`, `definitionScanDelayMs`), the hide delay and hide-on-exit
+(`popupHideDelayMs`, `hidePopupOnCursorExit`,
+`hidePopupOnCursorExitDelayMs`), the child-popup mode and nesting depth
+(`definitionLookupMode`, `popupNestingMaxDepth`), the popup's width, height,
+scale and toolbar position (`popupWidthPx`, `popupHeightPx`,
+`popupScalePercent`, `popupToolbarPosition`) and the source highlight
+(`sourceHighlightEnabled`). `PROFILE_READER_KEYS` lists them; they are
+profile keys like any other, so Settings edits them for the profile it shows,
+a copy takes its source's, and backups and linked browsers carry them with
+the profile. Enable lookups, Google Docs, keybinds, Custom CSS and the other
+keys of `GLOBAL_OPTION_KEYS` stay shared.
+
+These keys were global before, at the top level of the record. Each profile
+starts from the value the installation had: a profile that does not hold one
+of them reads the record's top-level value (`profilesWithReaderKeys`), and the
+next options write stores the values in every profile and drops the top-level
+ones. Nothing is rewritten until then, and no write is made for it. A backup
+taken before the move validates as the same record in today's layout
+(`withReaderKeysInProfiles`). A patch from code that predates profiles, an
+older linked browser's or the retired `modifier`, changes the Japanese
+profile, as its other profile keys do. An overlay's hover default
+([overlay mode](overlay-mode.md)) goes to each profile that never chose a
+mode, and its local keys to every profile, as before.
+
+A single-profile record is unchanged: its keys are where they were.
+
+### 7.2 The reader's profile
+
+A frame is read as one profile says: that profile's reader settings decide
+which key activates a lookup, how long a hover waits, and how the popups are
+sized and closed. It is the profile the first rule names whose conditions
+match the frame's address and the modifier keys held now, at popup level 0;
+without one, the default profile. The reader chooses again when a modifier
+key is pressed or released, when the address changes and when the rules or
+the profiles do, as Yomitan re-evaluates its options when a modifier changes.
+
+- **A website rule** gives that site its profile's activation: a Video profile
+  with No key reads `youtube.com` on hover while every other site still waits
+  for the default profile's Shift.
+- **A Key held rule** makes its profile the one read while the key is held.
+  When that key is also the profile's activation key (Alt → the profile
+  activated by Alt), holding it looks the word under the pointer up in that
+  profile, and a modifier that becomes the activation key while held counts as
+  pressed. A rule whose profile is activated by another key needs both.
+- Releasing every key leaves a shown popup, or a lookup on its way to one,
+  with the profile it was opened under, so a popup that stays open keeps its
+  size and its own rule for closing. The next key that picks another profile
+  takes over, and otherwise the reader returns to the address's profile once
+  the popup has closed.
+
+The profile a lookup's results come from is still chosen per lookup (the
+rules with the popup level, then `lang`), so a child popup may show another
+profile's dictionaries; the reader settings stay the frame's. The search and
+startup pages are read as the default profile. The toolbar's hint names the
+default profile's activation.
+
 ## 8. Debug report
 
 Each profile in the configuration carries its `name`, as the stored options
-already do, and the experimental flags show the switch.
+already do, and the experimental flags show the switch. Each profile's
+`effectiveOptions` hold its own reader settings (section 7.1), also for a
+record that still keeps them at the top level; the raw record is under
+`storage`.
 
 ## 9. Tests
 
@@ -184,23 +248,23 @@ already do, and the experimental flags show the switch.
   options writer names and unnames it; bad copy requests are refused; the `ja`
   profile and an erase are refused while another Japanese profile remains;
   removing the copy converts back; the switch lets lookups use any Japanese
-  profile and only Multiple languages another language's.
+  profile and only Multiple languages another language's; each profile starts
+  from the reader settings the installation had and then keeps its own.
+- `test/extension-smoke/content-activation.mjs`: a website rule gives a site
+  its profile's activation and popup size, a held rule key reads as its
+  profile, and an open popup keeps its profile until it closes.
+- `test/setup-state.test.mjs`: an overlay's hover default reaches each profile
+  that never chose a mode.
 - `test/backup-profiles.test.mjs`: a backup may hold a copy's id, never another
   language's code.
 - `test/chrome-languages/profiles.mjs` (`node test/run.mjs chrome-languages`):
   the section in real Chrome, from the switch to a website rule and the
-  default choice, with screenshots in both palettes.
+  default choice, with screenshots in both palettes; the site needs no key
+  under its rule and the default profile's Shift without it.
 - `test/data/profiles-golden.json` gained `profiles: false` in every recorded
   result, as `test/profiles-golden-record.mjs` describes.
 
 ## 10. Later pull requests
 
-- The activation key or button, lookup mode, hover and hide delays,
-  hide-on-exit, child-popup mode, nesting depth, popup width, height, scale and
-  toolbar position, and source highlight move from `GLOBAL_OPTION_KEYS` to the
-  profile, each profile starting from the value the installation had. The
-  content script then reads them from the profile a frame's address picks, and
-  a modifier rule chooses among the profiles whose activation that key
-  satisfies, as Yomitan re-evaluates its options when a modifier changes.
 - The toolbar shows the profile in effect for the tab and offers "Use {name} on
   this site", which adds or extends a Website domain rule.
