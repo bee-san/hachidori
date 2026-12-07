@@ -13,15 +13,22 @@ const [html, source, optionsSource, manifest] = await Promise.all([
   readFile(new URL("manifest.json", extension), "utf8").then(JSON.parse),
 ]);
 
-async function toolbar(stored = {}) {
-  const nodes = new Map([...html.matchAll(/id="([^"]+)"/gu)].map(([, id]) => [id, {
-    id, textContent: "", hidden: true, attributes: new Map(), listeners: new Map(),
+function node(id) {
+  return {
+    id, textContent: "", hidden: true, attributes: new Map(), listeners: new Map(), dataset: {}, children: [],
     classList: { values: new Set(), toggle(name, enabled) {
       if (enabled) this.values.add(name); else this.values.delete(name);
     } },
     setAttribute(name, value) { this.attributes.set(name, value); },
+    removeAttribute(name) { this.attributes.delete(name); },
     addEventListener(name, callback) { this.listeners.set(name, callback); },
-  }]));
+    replaceChildren(...children) { this.children = children; },
+    contains: () => false,
+  };
+}
+
+async function toolbar(stored = {}, { tabUrl = "chrome://newtab/", selection = null } = {}) {
+  const nodes = new Map([...html.matchAll(/id="([^"]+)"/gu)].map(([, id]) => [id, node(id)]));
   const requests = [];
   let storageListener;
   let nextWriteReply;
@@ -30,20 +37,28 @@ async function toolbar(stored = {}) {
   const searches = [];
   const context = vm.createContext({
     openSearchPage: async (api, mode) => { searches.push(mode); },
-    document: { querySelectorAll: () => [...nodes.values()] },
+    document: { querySelectorAll: () => [...nodes.values()], createElement: () => node("") },
+    URL,
     window: { close: () => { closed++; }, addEventListener() {} },
     setInterval() { return 1; }, clearInterval() {},
     // The debug log's own capture is tested in debug-log.test.mjs.
     captureDebugLog: () => ({}), captureDocumentActions() {}, openDebugLogStore() {}, recordUserError() {},
+    setDebugLogLanguages() {},
     chrome: {
       storage: {
-        local: { async get() { return { options: stored }; } },
+        local: { async get() { return realm({ options: stored, ...(selection === null ? {} : { languageSelection: selection }) }); } },
         onChanged: { addListener(callback) { storageListener = callback; } },
       },
+      tabs: { async query() { return [{ id: 1, url: tabUrl }]; } },
       runtime: {
         async openOptionsPage() { openedSettings++; },
         async sendMessage(message) {
           requests.push(JSON.parse(JSON.stringify(message)));
+          if (message.type === "hd_language_selection_write") {
+            assert.equal(message.baseRevision, selection.revision);
+            selection = { ...selection, revision: selection.revision + 1, rules: message.rules };
+            return realm({ ok: true, selection });
+          }
           if (message.type === "hd_options_write") {
             if (nextWriteReply) {
               const reply = nextWriteReply;
@@ -59,6 +74,8 @@ async function toolbar(stored = {}) {
       },
     },
   });
+  // Records as the page's own objects, as chrome.storage gives them.
+  const realm = value => vm.runInContext("JSON.parse", context)(JSON.stringify(value));
   vm.runInContext(optionsSource, context);
   const script = source
     .replace(/import \{ extensionApi as chrome \} from "\.\/browser-api\.js";\s*/u, "")
@@ -126,4 +143,42 @@ test("Search beside Settings opens the search page and follows Reading's switch 
   await ui.changed({ revision: 5, showToolbarSearchButton: true });
   assert.equal(ui.nodes.get("open-search").hidden, false);
   assert.deepEqual(ui.requests, [], "showing and opening Search write nothing");
+});
+
+// docs/profiles.md 10.
+test("the toolbar names the profile the tab's site is read with and offers the others for the site", async () => {
+  const stored = { revision: 4, hoverEnabled: true, experimental: { profiles: true }, profiles: [
+    { id: "ja", language: "ja", settings: { lookupMode: "activation", activationKey: "Shift" } },
+    { id: "p-video", language: "ja", name: "Video", settings: { lookupMode: "hover" } },
+  ] };
+  const selection = { revision: 2, activeProfileId: "ja", autoSwitch: false,
+    rules: [{ profileId: "p-video", conditions: [{ type: "domain", value: "youtube.com" }] }] };
+  const shown = ui => ["site-profile-caption", "site-profile-name", "site-profile-reason", "activation-hint"]
+    .map(id => ui.nodes.get(id).textContent);
+  const offers = ui => ui.nodes.get("site-profile-actions").children.map(button => button.textContent);
+
+  const video = await toolbar(stored, { tabUrl: "https://www.youtube.com/watch?v=1", selection });
+  assert.equal(video.nodes.get("site-profile").hidden, false);
+  assert.deepEqual(shown(video), ["On youtube.com", "Video", "Chosen by a rule", "Hover over Japanese text to scan"],
+    "the site's profile needs no key");
+  assert.deepEqual(offers(video), ["Use Japanese on this site"]);
+
+  const other = await toolbar(stored, { tabUrl: "https://www.example.org/read", selection });
+  assert.deepEqual(shown(other), ["On example.org", "Japanese", "Default profile", "Hold Shift to scan"]);
+  assert.deepEqual(offers(other), ["Use Video on this site"]);
+  other.nodes.get("site-profile-actions").children[0].listeners.get("click")();
+  await setImmediate();
+  assert.deepEqual(other.requests, [{ target: "hoshidicts-worker", type: "hd_language_selection_write", requestId: "toolbar-1",
+    baseRevision: 2, rules: [{ profileId: "p-video", conditions: [{ type: "domain", value: "youtube.com, example.org" }] }] }]);
+  assert.deepEqual(shown(other), ["On example.org", "Video", "Chosen by a rule", "Hover over Japanese text to scan"],
+    "the reply is adopted");
+  assert.deepEqual(offers(other), ["Use Japanese on this site"]);
+
+  // The browser's own pages have no site to add, and one profile has nothing to choose.
+  const internal = await toolbar(stored, { selection });
+  assert.equal(internal.nodes.get("site-profile-caption").textContent, "On this page");
+  assert.deepEqual(offers(internal), []);
+  assert.equal((await toolbar({ revision: 1 }, { tabUrl: "https://www.youtube.com/" })).nodes.get("site-profile").hidden, true);
+  assert.equal((await toolbar({ ...stored, experimental: { profiles: false } }, { tabUrl: "https://www.youtube.com/", selection }))
+    .nodes.get("site-profile").hidden, true, "hidden while Profiles is off");
 });

@@ -11,12 +11,15 @@ captureDocumentActions(document, captureDebugLog(window, {
 
 const {
   activationLabel, normaliseOptions, hasProfiles, profiles, activeProfileId, LANGUAGE_SELECTION_KEY,
-  normaliseLanguageSelection, languagesEnabled, projectOptions,
+  normaliseLanguageSelection, languagesEnabled, projectOptions, profileUsable, matchProfileRule, siteDomain,
+  rulesWithSiteProfile,
 } = globalThis.HDReaderOptions;
 const elements = Object.fromEntries([...document.querySelectorAll("[id]")].map(node => [node.id, node]));
 let options = null;
 let storedOptions = null;
 let selection = null;
+// The page the popup sits over, as `{hostname, href}`; null for a page lookups do not read by address.
+let site = null;
 let linkedAddress = null;
 let revision = -1;
 let pending = false;
@@ -127,6 +130,48 @@ function onLanguageKey(event) {
   next.click();
 }
 
+// The profiles a rule may pick (docs/profiles.md 4).
+function switchableProfiles() {
+  return hasProfiles(storedOptions) ? profiles(storedOptions).filter(profile => profileUsable(storedOptions, profile)) : [];
+}
+
+function profileLabel(profile) {
+  return profile.name ?? languageName(profile.language);
+}
+
+// With two or more profiles a rule may pick, the profile this tab's page is
+// read with and a button for each other one, "Use {name} on this site"
+// (docs/profiles.md 10). A key held on the page may still pick another.
+function renderSiteProfile(list, current, ruled) {
+  elements["site-profile"].hidden = list.length < 2 || current === undefined;
+  if (elements["site-profile"].hidden) return;
+  elements["site-profile-caption"].textContent = site === null ? "On this page" : `On ${siteDomain(site.hostname)}`;
+  elements["site-profile-name"].textContent = profileLabel(current);
+  elements["site-profile-reason"].textContent = ruled ? "Chosen by a rule" : "Default profile";
+  const actions = elements["site-profile-actions"];
+  const others = site === null ? [] : list.filter(profile => profile.id !== current.id);
+  const key = JSON.stringify(others.map(profile => [profile.id, profileLabel(profile)]));
+  if (actions.dataset.key !== key) {
+    // The pressed button goes with its profile now in use; focus moves to the next offer.
+    const focused = actions.contains(document.activeElement);
+    actions.dataset.key = key;
+    actions.replaceChildren(...others.map(profile => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "site-profile-use";
+      button.textContent = `Use ${profileLabel(profile)} on this site`;
+      button.addEventListener("click", () => { void run(() => useOnSite(profile.id)); });
+      return button;
+    }));
+    if (focused) actions.firstElementChild?.focus();
+  }
+  // aria-disabled rather than disabled, which would drop a focused button's focus.
+  for (const button of actions.children) {
+    if (pending) button.setAttribute("aria-disabled", "true");
+    else button.removeAttribute("aria-disabled");
+  }
+}
+
 function render() {
   elements["lookup-toggle"].disabled = pending || !options;
   if (!options) return;
@@ -134,32 +179,50 @@ function render() {
   const active = list.length > 0 ? activeProfileId(storedOptions, selection) : "ja";
   const language = list.find(profile => profile.id === active)?.language ?? "ja";
   renderLanguages(list, active);
+  // The profile this tab's page is read with: the first rule matching its
+  // address names it, else the default profile (docs/profiles.md 7.2).
+  const switchable = switchableProfiles();
+  const ruled = site === null ? null
+    : matchProfileRule(selection, switchable.map(profile => profile.id), { ...site, modifiers: [], popupLevel: 0 });
+  const current = profiles(storedOptions).find(profile => profile.id === (ruled ?? activeProfileId(storedOptions, selection)));
+  renderSiteProfile(switchable, current, ruled !== null);
   // "Japanese lookups" while the only profile is Japanese (docs/languages.md 16.2).
   const onlyJapanese = list.length === 0 || (list.length === 1 && language === "ja");
   elements["lookup-toggle"].setAttribute("aria-label", onlyJapanese ? "Japanese lookups" : "Lookups");
   elements["lookup-toggle"].setAttribute("aria-checked", String(options.hoverEnabled));
   elements["lookup-state"].textContent = options.hoverEnabled ? "On" : "Off";
   elements["open-search"].hidden = !options.showToolbarSearchButton;
-  // Activation is the profile's own (docs/profiles.md 7): the hint names the
-  // default profile's.
-  const reading = hasProfiles(storedOptions) ? projectOptions(storedOptions, activeProfileId(storedOptions, selection)) : options;
+  // Activation is the profile's own (docs/profiles.md 7.1): the hint names
+  // the one this tab's page is read with.
+  const reading = current === undefined ? options : projectOptions(storedOptions, current.id);
   const activeHint = reading.lookupMode !== "hover"
-    ? `Hold ${activationLabel(reading.activationKey)} to scan` : `Hover over ${languageName(language)} text to scan`;
+    ? `Hold ${activationLabel(reading.activationKey)} to scan` : `Hover over ${languageName(current?.language ?? language)} text to scan`;
   elements["activation-hint"].textContent = options.hoverEnabled ? activeHint : "Lookups paused";
 }
 
-// This browser's language (docs/languages.md 4.4). A choice made meanwhile in
-// another page wins; the click asks once more against it.
-async function chooseLanguage(profileId) {
+// This browser's choice (docs/languages.md 4.4): `fields()` are worked out
+// from the selection as it is. A choice made meanwhile in another page wins;
+// the click asks once more against it.
+async function writeSelection(fields) {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const reply = await chrome.runtime.sendMessage({ target: "hoshidicts-worker", type: "hd_language_selection_write",
-      requestId: `toolbar-${++requestCounter}`, baseRevision: normaliseLanguageSelection(selection).revision,
-      activeProfileId: profileId });
+      requestId: `toolbar-${++requestCounter}`, baseRevision: normaliseLanguageSelection(selection).revision, ...fields() });
     if (reply?.selection) adoptSelection(reply.selection);
     if (reply?.ok) return;
     if (reply?.conflict !== true) throw new Error(reply?.error || "Hachidori did not reply. Please try again.");
   }
   throw new Error("The language changed in another page. Please try again.");
+}
+
+function chooseLanguage(profileId) {
+  return writeSelection(() => ({ activeProfileId: profileId }));
+}
+
+// "Use {name} on this site": the site joins the profile's website rule.
+function useOnSite(profileId) {
+  return writeSelection(() => ({
+    rules: rulesWithSiteProfile(selection, switchableProfiles().map(profile => profile.id), profileId, site),
+  }));
 }
 
 function adoptSelection(value) {
@@ -234,8 +297,12 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 
 try {
-  const stored = await chrome.storage.local.get(["options", "sharing", LANGUAGE_SELECTION_KEY]);
+  const [stored, [tab]] = await Promise.all([chrome.storage.local.get(["options", "sharing", LANGUAGE_SELECTION_KEY]),
+    chrome.tabs.query({ active: true, currentWindow: true })]);
   selection = stored[LANGUAGE_SELECTION_KEY] ?? null;
+  // A web page's address; the browser's own pages and files have no site.
+  const url = URL.parse(tab?.url ?? "");
+  site = /^https?:$/u.test(url?.protocol ?? "") ? { hostname: url.hostname, href: url.href } : null;
   adoptOptions(stored.options);
   adoptSharing(stored.sharing);
   await refreshSharing();

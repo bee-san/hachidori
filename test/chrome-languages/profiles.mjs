@@ -36,6 +36,7 @@ const PLANNED = [
   "renaming a copy in the list stores its name, and Settings shows it by name",
   "a website rule added in Profiles makes a lookup on that site use the copy, which the popup names",
   "the site is read with its profile's own activation: no key under the rule, the default profile's Shift without it",
+  "the toolbar names the profile a site is read with, and Use Video on this site adds the site's rule, which the page follows",
   "without a matching rule a lookup uses the default profile, which the list's choice sets",
   "the ja profile stays while it has copies, and removing the copy returns the records to one profile",
 ];
@@ -221,6 +222,60 @@ try {
   });
 
   await step(PLANNED[5], async () => {
+    const reading = await installation.browser.newPage();
+    await reading.setViewport({ width: 1280, height: 720 });
+    await reading.goto(`${origin}/`, { waitUntil: "load" });
+    await reading.bringToFront();
+    // The toolbar button's own popup, over the page.
+    const opened = installation.browser.waitForTarget(target => target.url().endsWith("/toolbar.html"), { timeout: 15_000 });
+    await installation.worker.evaluate(() => chrome.action.openPopup());
+    const toolbar = await (await opened).asPage();
+    const card = () => toolbar.evaluate(() => ({
+      hidden: document.getElementById("site-profile").hidden,
+      text: ["site-profile-caption", "site-profile-name", "site-profile-reason", "activation-hint"]
+        .map(id => document.getElementById(id).textContent),
+      offers: [...document.querySelectorAll(".site-profile-use")].map(button => button.textContent),
+    }));
+    const before = await until(async () => {
+      const current = await card();
+      return current.hidden ? null : current;
+    });
+    mkdirSync(SCREENSHOTS, { recursive: true });
+    await toolbar.screenshot({ path: join(SCREENSHOTS, "toolbar-site-light.png") });
+    await toolbar.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "dark" }]);
+    await toolbar.screenshot({ path: join(SCREENSHOTS, "toolbar-site-dark.png") });
+    await toolbar.emulateMediaFeatures([]);
+    await toolbar.focus(".site-profile-use");
+    await toolbar.keyboard.press("Enter");
+    const rules = await until(async () => {
+      const selection = (await storage(["languageSelection"])).languageSelection;
+      return selection?.rules ? selection.rules : null;
+    });
+    const after = await until(async () => {
+      const current = await card();
+      return current.text[1] === "Video" ? current : null;
+    });
+    const focused = await toolbar.evaluate(() => document.activeElement?.textContent ?? null);
+    await toolbar.close().catch(() => {});
+    // The open page follows the new rule: no key, and the copy's button.
+    const popup = await popupReader(reading);
+    const state = await hoverForPopup(reading, popup, "#verb", { accept: current => current.plain.includes(BUTTON), attempts: 20 });
+    check(PLANNED[5], JSON.stringify(before) === JSON.stringify({ hidden: false,
+      text: ["On 127.0.0.1", "Japanese", "Default profile", "Hold Shift to scan"], offers: ["Use Video on this site"] })
+      && rules?.length === 1 && rules[0].profileId === copyId && rules[0].conditions.length === 1
+      && rules[0].conditions[0].type === "domain" && rules[0].conditions[0].value === "127.0.0.1"
+      && JSON.stringify(after?.text) === JSON.stringify(["On 127.0.0.1", "Video", "Chosen by a rule", "Hover over Japanese text to scan"])
+      && JSON.stringify(after.offers) === JSON.stringify(["Use Japanese on this site"]) && focused === "Use Japanese on this site"
+      && Boolean(state),
+      JSON.stringify({ before, rules, after, focused, popup: state?.plain?.slice(0, 80) ?? null }));
+    await reading.close();
+    const selection = (await storage(["languageSelection"])).languageSelection;
+    const cleared = await message({ target: "hoshidicts-worker", type: "hd_language_selection_write",
+      baseRevision: selection.revision, rules: [] });
+    if (cleared?.ok !== true) throw new Error(`hd_language_selection_write: ${JSON.stringify(cleared)}`);
+  });
+
+  await step(PLANNED[6], async () => {
     // Every profile without a key, so this step's hovers need none.
     const stored = await storage(["options"]);
     const hover = await message({ target: "hoshidicts-worker", type: "hd_options_write", baseRevision: stored.options.revision,
@@ -241,12 +296,12 @@ try {
     const chosen = await until(async () => (await storage(["languageSelection"])).languageSelection?.activeProfileId === copyId);
     const video = await open();
     // The default profile in effect needs no label.
-    check(PLANNED[5], !japanese.includes(BUTTON) && japanese.includes("食べる") && chosen && video.includes(BUTTON)
+    check(PLANNED[6], !japanese.includes(BUTTON) && japanese.includes("食べる") && chosen && video.includes(BUTTON)
       && !video.startsWith("Video"),
       JSON.stringify({ japanese: japanese.slice(0, 120), chosen, video: video.slice(0, 120) }));
   });
 
-  await step(PLANNED[6], async () => {
+  await step(PLANNED[7], async () => {
     const rows = await profileRows();
     const japanese = rows.find(row => row.id === "ja");
     await settings.evaluate(id => [...document.querySelectorAll(`#profile-list > li[data-profile-id="${id}"] button`)]
@@ -261,7 +316,7 @@ try {
       const current = await profileRows();
       return current.length === 1 ? current : null;
     });
-    check(PLANNED[6], japanese && !japanese.buttons.includes("Remove") && Boolean(single) && after?.[0]?.id === "ja",
+    check(PLANNED[7], japanese && !japanese.buttons.includes("Remove") && Boolean(single) && after?.[0]?.id === "ja",
       JSON.stringify({ japanese, single: Boolean(single), after }));
   });
 } finally {

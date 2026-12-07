@@ -56,3 +56,21 @@ button:focus-visible { outline: 3px solid #7765dc; outline-offset: 3px; }
   .language-choice[aria-checked="true"] { forced-color-adjust: none; color: HighlightText; background: Highlight; border-color: Highlight; }
   .language-choice[aria-checked="true"] .language-native { color: HighlightText; }
 }
+/* The profile this tab's page is read with, and the others to use on its site
+   (docs/profiles.md 10). */
+.site-profile { margin-bottom: 13px; border: 1px solid #e0e0eb; border-radius: 11px; background: #fff; overflow: hidden; }
+.site-profile[hidden] { display: none; }
+.site-profile-caption { margin: 9px 12px 1px; color: #686879; font-size: 11px; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.site-profile-current { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 12px 10px; }
+.site-profile-current strong { min-width: 0; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+.site-profile-current span { flex: none; color: #686879; font-size: 11px; }
+.site-profile-use { display: block; width: 100%; padding: 8px 12px; border: 0; border-top: 1px solid #e0e0eb; color: #483292; background: #f7f5fd; font-size: 12px; font-weight: 600; text-align: start; overflow-wrap: anywhere; }
+.site-profile-use:hover { background: #eee8fd; }
+.site-profile-use:focus-visible { outline-offset: -3px; }
+.site-profile-use[aria-disabled="true"] { cursor: default; opacity: .6; }
+@media (prefers-color-scheme: dark) {
+  .site-profile { border-color: #494352; background: #302d3a; }
+  .site-profile-caption, .site-profile-current span { color: #b6b0c3; }
+  .site-profile-use { border-top-color: #494352; color: #e0d6ff; background: #3a3348; }
+  .site-profile-use:hover { background: #43325f; }
+}
