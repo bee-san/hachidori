@@ -1647,7 +1647,26 @@ Shinmeikai do (`[2]-[2]-[2]`, `[1]-[2]`, `[0]-[0]`); a phrase boundary draws
 no downstep hook unless its phrase drops, the graph starts a new line at each
 phrase, and the first mora of each later phrase carries
 `data-accent-phrase-start`. A pattern with neither mark reads as before, and a
-pattern of more than one phrase has no group. `reading [n]` stays in
+pattern of more than one phrase has no group. A string position may also end
+in the word's actual pronunciation (#810): kana after a space, following
+either a pattern or a downstep number, so 症候群 しょうこうぐん is
+`{"reading": "しょうこうぐん", "pitches": [{"position": "LHHLLL ショーコーグン"}]}`
+or `"3 ショーコーグン"`, and 千載一遇 `"LHHH-.LHHH- センザイイチグー"`. The
+pitch list and the Anki `{pitch-accent-graphs-jj}` labels write those kana in
+place of the reading, and the position, `nasal` and `devoice` count their
+morae. The reading still keys the entry: lookups, the headword's reading and
+its pitch, and every label use it. The kana ride in `position` because
+hoshidicts reads only the `position`, `nasal` and `devoice` of a pitch and
+hands a string position over whole; a position without them reads as before.
+Yomitan accepts only `H` and `L` in a string position, so a dictionary that
+uses either #810 form is for Hachidori. Design's **Show えい as a long
+vowel** (`pitchAccentLongEi`, off by default) writes the pitch text's えい as
+えー, as 日本国語大辞典 does: せんせい reads せんせー and センセイ, センセー.
+The rule is by mora: an い or イ straight after an え-row mora (え け げ せ ぜ
+て で ね へ べ ぺ め れ, or one ending in a small ぇ, in either kana) becomes
+ー, unless it is the first mora of an accent phrase, which belongs to another
+word. No other word boundary is known to it, so 毛糸 けいと reads けーと too. It changes the popup's pitch
+text alone, not the headword's reading, labels or Anki fields. `reading [n]` stays in
 every accent's tooltip and accessibility label. **Show pitch on the reading**
 draws the headword's pitch on its reading, not in its furigana (#606), which
 stays what it is with the pitch off: the reading follows the headword where
