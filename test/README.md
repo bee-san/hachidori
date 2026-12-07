@@ -188,6 +188,7 @@ see [benchmark/README.md](../benchmark/README.md).
 | `anki-pitch` | Pitch graph markers, kana mora counting, contours and the hollow-particle case. |
 | `anki-resources` | Media planning is lazy, deduplicated and bound to the committed generation; plain fields load no CSS. |
 | `anki-settings` | Anki Settings: overlay screenshot capability, discovery retries, setup proposals that never rewrite a verified mapping, per-Template discovery, connection status. |
+| `anki-glossary-selection` | `{glossary-selection}`, `{monolingual-definition}` and `{bilingual-definition}` (#681): a passage selected in the popup's rendering is bold at the same occurrence in the Anki field, the chosen dictionary or the first available, each group's own order, and the groups' dictionaries in the checked configuration. |
 | `anki-values` | Anki values: escaping, furigana, UTF-16 sentence/cloze offsets, `{popup-selection-text}` line breaks, the Netflix values. |
 | `anki` | Global Anki configuration validation and the discovery `multi` batch. |
 | `api-host` | The relay API contract: every request the relay sends and the extension's version. |
@@ -723,6 +724,12 @@ These run separately:
   the picture: the decoded JPEG is its size and, inside its edges, its colour.
   Once the picture turns black, the note stores the player's seek preview
   instead: the preview's size and colour.
+- **`chrome-glossary-selection.mjs`** imports four small dictionaries, saves
+  Anki → Definition fields through the real pickers, then selects a repeated
+  passage in Default, JL, Bee, Nazeka and Crystal and presses Add with the
+  real pointer: a fake AnkiConnect receives `{glossary-selection}`,
+  `{monolingual-definition}` and `{bilingual-definition}`. Screenshots go to
+  `test/tmp/ci/glossary-selection/`.
 - **`chrome-custom-buttons-templates.mjs`** needs an isolated real Anki with
   AnkiConnect on `HACHIDORI_ANKI_URL`; it creates only its `Hachidori I23` decks
   and note types and deletes only notes tagged `hachidori-i23-e2e`.
