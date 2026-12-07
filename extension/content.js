@@ -428,9 +428,13 @@
   // The held keys and address the reader's profile was last chosen for.
   let readerProfileContext = "";
 
+  function readerProfile() {
+    return readingProfiles?.get(readerProfileId) ?? activeReadingProfile();
+  }
+
   function readerOptions() {
     const active = activeReadingProfile();
-    const reader = readingProfiles?.get(readerProfileId) ?? active;
+    const reader = readerProfile();
     if (reader === active) return active?.options ?? null;
     return { ...active.options, ...Object.fromEntries(PROFILE_READER_KEYS.map(key => [key, reader.options[key]])) };
   }
@@ -5080,10 +5084,13 @@
       if (!argument || optionsStorageRevision < 0) return false;
       // A profile key toggles in the profile of the popup the keybind acts on,
       // or the active one, and only when that language has what the key
-      // needs (docs/languages.md 7.3).
+      // needs (docs/languages.md 7.3); a reader key in the reader's profile.
       const layer = globalThis.HDReaderOptions;
-      const profile = readingProfiles === null ? null
-        : (level?.view && !level.popup.hidden ? requestProfile(level.currentViewRequest) : activeReadingProfile());
+      let profile = null;
+      if (PROFILE_READER_KEYS.includes(argument)) profile = readerProfile();
+      else if (readingProfiles !== null) {
+        profile = level?.view && !level.popup.hidden ? requestProfile(level.currentViewRequest) : activeReadingProfile();
+      }
       const requirement = layer.OPTION_REQUIREMENTS[argument];
       const scoped = profile !== null && layer.PROFILE_OPTION_KEYS.includes(argument);
       if (scoped && requirement && !layer.optionRequirementMet(requirement.requires, profile.language,
