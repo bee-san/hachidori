@@ -231,7 +231,7 @@ The profile a lookup's results come from is still chosen per lookup (the
 rules with the popup level, then `lang`), so a child popup may show another
 profile's dictionaries; the reader settings stay the frame's. The search and
 startup pages are read as the default profile. The toolbar's hint names the
-default profile's activation.
+activation of the profile the tab's page is read with (section 10).
 
 ## 8. Debug report
 
@@ -264,7 +264,39 @@ record that still keeps them at the top level; the raw record is under
 - `test/data/profiles-golden.json` gained `profiles: false` in every recorded
   result, as `test/profiles-golden-record.mjs` describes.
 
-## 10. Later pull requests
+## 10. The toolbar
 
-- The toolbar shows the profile in effect for the tab and offers "Use {name} on
-  this site", which adds or extends a Website domain rule.
+With two or more profiles a rule may pick, the toolbar button's popup shows
+the profile the tab's page is read with: the first rule matching the tab's
+address with no key held, at popup level 0, else the default profile. It reads
+"On youtube.com", the profile's name, and **Chosen by a rule** or **Default
+profile**, and the activation hint above it is that profile's. A key held on
+the page, or the page's language with automatic switching, may still pick
+another; the popup cannot see either. The address comes from
+`chrome.tabs.query` for the active tab, which the extension's host access
+already allows.
+
+On a web page (`http` or `https`), one button for each other profile reads
+**Use {name} on this site**. It writes the rules through
+`hd_language_selection_write`, as Settings does (`rulesWithSiteProfile`):
+
+- the site is the tab's host without a leading `www.`, so the rule covers its
+  subdomains;
+- it leaves every other profile's rule that has one Website domain condition
+  and lists it, and a rule left with no site goes;
+- it joins the profile's first rule with one Website domain condition, or
+  gets a new rule after the others;
+- when an earlier rule would still pick another profile for the page (a URL
+  rule, or a rule for the parent domain), the site gets a rule of its own
+  before every other rule instead.
+
+The open page follows at once, as it does for a rule saved in Settings. The
+browser's own pages and files show the profile without the buttons. One
+profile, or Profiles and Multiple languages both off, shows today's toolbar.
+The pressed button goes with its profile now in use, and focus moves to the
+first remaining one.
+
+Tests: `test/profiles.test.mjs` (the rules a choice writes),
+`test/toolbar.test.mjs` (what the popup shows and sends) and
+`test/chrome-languages/profiles.mjs` (the real popup over a page, whose
+choice the page follows).

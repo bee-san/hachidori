@@ -246,7 +246,7 @@ see [benchmark/README.md](../benchmark/README.md).
 | `sharing-protocol`, `sharing-client`, `sharing-host`, `sharing-settings` | The sharing wire contract, link generations, retired relay clients and Settings → Sharing. The relay's own checks live in [hachidori-anki](https://github.com/bee-san/hachidori-anki#develop-and-test). |
 | `sharing-profiles` | Sharing with language profiles (docs/languages.md 17.3-17.6) through the worker's own sharing code, an in-memory relay and older and profile-aware linked browsers: today's frames for a single-profile host, the opt-in and its refusals, the Japanese view in hellos, change frames and replies, forced reconnections with requests in flight, profile requests through a link, unlink and overlay mode with profiles, and the allowlists' `profileId`. |
 | `theme-renderer` | The popup theme renderers (Nazeka, Plain, JL, Bee, Crystal): their DOM, actions, tabs, Notes, the Design settings each theme declares and the colour variants it lists. |
-| `toolbar` | The toolbar toggle and its revision conflicts; Search beside Settings and Reading's switch for it. |
+| `toolbar` | The toolbar toggle and its revision conflicts; Search beside Settings and Reading's switch for it; the profile the tab's site is read with and "Use {name} on this site" (docs/profiles.md 10). |
 | `user-script-settings` | Advanced → User scripts' list and editor on settings.html's markup: a row's Update to once a check finds one, a name and JavaScript or CSS before Add script, the example a new script starts from and saves as none when unchanged, Edit and Cancel, the switch, the arrows and Delete's confirmation saving with focus kept on the row, Import files' .js and .css, and, with a stand-in code editor, nothing loaded before the editor opens, the textareas' text carried over, counts and syntax errors under each box, and the textareas kept when it cannot load. |
 | `word-highlights`, `word-status-overrides` | Word highlighting with jsdom and a fake engine (#520), and the Mark as known/Ignore record. |
 | `yomitan-parity` | The renderer against Yomitan's own output at 67db60d (each card's dictionary tag at d3c54c1), written inline. |
@@ -603,7 +603,9 @@ These run separately:
   a named copy that Settings then shows, a name typed in the list is stored, a
   website rule added there makes a lookup on that host use the copy and its
   own activation (no key there, the default profile's Shift without the
-  rule), the list's default choice applies without a rule, the `ja` profile cannot be
+  rule), the toolbar button's popup names the site's profile and its "Use
+  Video on this site" adds the rule the open page then follows, the list's
+  default choice applies without a rule, the `ja` profile cannot be
   removed while it has copies, and removing the copy returns the records to
   the single-profile shape. It saves the section in the light and dark
   palettes as `test/tmp/languages/profiles-light.png` and `profiles-dark.png`.
