@@ -267,7 +267,8 @@ export function createAnkiDefinitionRenderer(document, request, filenameFor,
     return { root, list, rtlRules, mixed };
   }
 
-  return async ({ dictionary, firstOnly = false, brief = false, noDictionary = false, plain = false }) => {
+  // `passage` is the popup's selected text, bold in the field ({glossary-selection}).
+  return async ({ dictionary, firstOnly = false, brief = false, noDictionary = false, plain = false, passage = null }) => {
     let selected = [...groups].filter(([name]) => dictionary === undefined || name === dictionary);
     if (firstOnly) selected = selected.slice(0, 1);
     if (!selected.length) return "";
@@ -286,6 +287,7 @@ export function createAnkiDefinitionRenderer(document, request, filenameFor,
       }
     }
     root.append(list);
+    if (passage) globalThis.HDGlossary.boldGlossaryPassage(list.querySelectorAll(".gsm-hoshidicts-glossary-content"), passage);
     appendStyles(root, selected);
     if (compactGlossaries) {
       const style = inert.createElement("style");

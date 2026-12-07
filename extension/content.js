@@ -2764,6 +2764,26 @@
     });
   }
 
+  // {glossary-selection} (docs/custom-buttons-and-templates.md): the dictionary
+  // whose definition or name holds the popup's selected text, and where that
+  // text sits in its definitions. Read when Add is pressed, like
+  // {popup-selection-text}; nothing is remembered.
+  function glossarySelection(selection, level) {
+    if (!selection?.rangeCount || selection.isCollapsed) return undefined;
+    const range = selection.getRangeAt(0);
+    const start = range.startContainer.nodeType === Node.ELEMENT_NODE ? range.startContainer : range.startContainer.parentElement;
+    if (!level.popup.contains(start)) return undefined;
+    // Nazeka names a row's dictionary in the label before its text.
+    const dictionaryOf = node => node.closest("[data-hoshidicts-dictionary]")?.dataset.hoshidictsDictionary
+      ?? node.closest("[data-dictionary]")?.dataset.dictionary
+      ?? node.closest(".gsm-hoshidicts-glossary-content")?.previousElementSibling?.dataset.dictionary;
+    const dictionary = dictionaryOf(start);
+    if (!dictionary) return undefined;
+    const contents = [...(start.closest(".gsm-hoshidicts-entry") ?? level.popup).querySelectorAll(".gsm-hoshidicts-glossary-content")]
+      .filter(content => dictionaryOf(content) === dictionary);
+    return { dictionary, ...globalThis.HDGlossary.glossaryPassage(range, contents) };
+  }
+
   function bindResultActions(rendered, level) {
     const token = level.lookupToken, request = level.currentViewRequest;
     level.definitionReveal.sync();
@@ -2800,6 +2820,7 @@
         matchOffset: candidate.matchOffset, matched: sentenceMatchedText(candidate, result.matched || result.term.expression),
         searchQuery: request?.payload?.text ?? request?.kanjiPayload?.character ?? candidate.query,
         popupSelectionText: selection?.anchorNode && level.popup.contains(selection.anchorNode) ? selection.toString() : "",
+        glossarySelection: glossarySelection(selection, level),
         documentTitle: document.title, audioSelection: audio.selectionFor(result) ?? undefined,
         // Like Yomitan, a note mined on Hachidori's own page (the setup practice) has no source address.
         pageUrl: location.protocol === EXTENSION_PROTOCOL ? "" : location.href,
