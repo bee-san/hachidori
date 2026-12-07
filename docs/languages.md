@@ -694,6 +694,7 @@ const OPTION_REQUIREMENTS = {
   showPitchAccentText: { requires: "pitchAccent", neutral: false },
   showPitchAccentPosition: { requires: "pitchAccent", neutral: false },
   showPitchAccentGraph: { requires: "pitchAccent", neutral: false },
+  pitchAccentLongEi: { requires: "pitchAccent", neutral: false },
   showPitchAccentColors: { requires: "pitchAccent", neutral: false },
   kanjiClickDictionary: { requires: "characterView", neutral: "" },
   wordHighlightEnabled: { requires: "wordHighlighting", neutral: false },

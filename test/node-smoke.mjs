@@ -1736,7 +1736,8 @@ check('words only frequency and pitch dictionaries have, with metadataOnlyTerms 
     [PITCH, buildTitledZip(PITCH, {
       banks: false,
       termMeta: [['東京タワー', 'pitch', { reading: 'とうきょうタワー', pitches: [{ position: 5 }] }],
-        ['銃五', 'pitch', { reading: 'じゅうご', pitches: [{ position: 1 }] }]],
+        // The second position ends in the actual pronunciation (#810).
+        ['銃五', 'pitch', { reading: 'じゅうご', pitches: [{ position: 1 }, { position: '1 ジューゴ' }] }]],
     })],
   ];
   for (const [title, bytes] of archives) {
@@ -1774,8 +1775,9 @@ check('words only frequency and pitch dictionaries have, with metadataOnlyTerms 
   same(terms(name), ['銃五/銃五', '銃五/じゅうご*'], '銃五, metadataOnlyTerms true');
   same(name.results[1].term.frequencies, [{ dictionary: FREQ, frequencies: [{ value: 12000, displayValue: '12000' }] }],
     '銃五/じゅうご frequencies');
-  same(name.results[1].term.pitches, [{ dictionary: PITCH, pitches: [{ position: 1, pattern: '', nasal: [], devoice: [] }],
-    transcriptions: [] }], '銃五/じゅうご pitches');
+  // A string position arrives whole, the kana after its space included.
+  same(name.results[1].term.pitches, [{ dictionary: PITCH, pitches: [{ position: 1, pattern: '', nasal: [], devoice: [] },
+    { position: 0, pattern: '1 ジューゴ', nasal: [], devoice: [] }], transcriptions: [] }], '銃五/じゅうご pitches');
   same(terms(lookup('銃五', 1, 16, on)), ['銃五/銃五'], '銃五, maxResults 1 keeps the defined word');
 });
 

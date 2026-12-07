@@ -345,7 +345,26 @@
   // numeric position of 0, so any pattern is the pitch: an unsupported one is
   // refused where it is drawn, never read as heiban.
   function pitchAccentPositions(pitch) {
-    return typeof pitch?.pattern === "string" && pitch.pattern !== "" ? pitch.pattern : pitch?.position;
+    return pitchAccentParts(pitch).positions;
+  }
+
+  // #810: a string position may end in the word's actual pronunciation, kana
+  // after a space: 症候群 しょうこうぐん "LHHLLL ショーコーグン", or with its
+  // downstep number "3 ショーコーグン". The engine keeps only the keys of a
+  // pitch it knows and hands this string over whole, so the kana travel in
+  // it. The pitch list writes them in place of the reading, and the position
+  // counts their morae.
+  function pitchAccentParts(pitch) {
+    const pattern = typeof pitch?.pattern === "string" ? pitch.pattern : "";
+    if (pattern === "") return { positions: pitch?.position, pronunciation: "" };
+    const [, positions, pronunciation] = /^(\S+)\s+(\S.*)$/u.exec(pattern) ?? [null, pattern, ""];
+    return { positions: pronunciation !== "" && /^\d+$/u.test(positions) ? Number(positions) : positions,
+      pronunciation: pronunciation.trimEnd() };
+  }
+
+  // The kana a pitch is written in: its own pronunciation, else the reading.
+  function pitchAccentKana(reading, pitch) {
+    return pitchAccentParts(pitch).pronunciation || reading;
   }
 
   // The [n] a pitch shows: the downstep mora, or each one for a pattern, or
@@ -354,6 +373,18 @@
     const positions = pitchAccentPositions(pitch);
     if (typeof positions !== "string") return String(positions);
     return accentPhraseDownsteps(positions)?.join("-") ?? String(getDownstepPositions(positions));
+  }
+
+  // Design → Show えい as a long vowel (#810): せんせい is usually said
+  // センセー, so an い mora straight after an え-row mora, or after one ending
+  // in a small ぇ, is written ー. An い that starts an accent phrase belongs to
+  // another word and stays; no other word boundary is known here, so 毛糸
+  // けいと lengthens too.
+  const E_ROW_MORA = /[えけげせぜてでねへべぺめれぇエケゲセゼテデネヘベペメレェ]$/u;
+  function lengthenEiMorae(morae, positions) {
+    const phraseStarts = new Set(accentPhrases(positions)?.map(({ start }) => start));
+    return morae.map((mora, index) => (mora === "い" || mora === "イ") && index > 0 && !phraseStarts.has(index)
+      && E_ROW_MORA.test(morae[index - 1]) ? "ー" : mora);
   }
 
   // The endings of the dictionary forms Yomitan's japanese-transforms.js
@@ -396,7 +427,7 @@
     if (!(classes.has("vs") && classes.has("n"))
       && DICTIONARY_FORM_ENDINGS.some(([rule, ending]) => classes.has(rule) && ending.test(expression))) return "kifuku";
     if (position === 1) return "atamadaka";
-    return position >= splitPitchAccentMorae(reading).length ? "odaka" : "nakadaka";
+    return position >= splitPitchAccentMorae(pitchAccentKana(reading, pitch)).length ? "odaka" : "nakadaka";
   }
 
   // Yomitan's getFrequencyNumbers and getFrequencyHarmonic/-Average
@@ -603,11 +634,12 @@
   // "pronunciation": one pitch accent's li.pronunciation. A notation the
   // options hide is not built. data-pronunciation is its `reading [n]` label,
   // and data-pitch-category its accent group from the term's word classes and
-  // expression.
+  // expression. longEi writes the text's えい as えー.
   function createPronunciationPitchAccent(documentRef, reading, pitch,
-    { text = true, position = true, graph = false, wordClasses = [], expression = reading } = {}) {
+    { text = true, position = true, graph = false, longEi = false, wordClasses = [], expression = reading } = {}) {
     const positions = pitchAccentPositions(pitch);
-    const morae = splitPitchAccentMorae(reading);
+    const kana = splitPitchAccentMorae(pitchAccentKana(reading, pitch));
+    const morae = longEi ? lengthenEiMorae(kana, positions) : kana;
     const node = documentRef.createElement("li");
     node.className = "pronunciation";
     node.dataset.pitchAccentDownstepPosition = `${positions}`;
@@ -2733,6 +2765,7 @@
     parseTagList,
     pitchAccentCategory,
     pitchAccentDownstep,
+    pitchAccentKana,
     pitchAccentLevels,
     pitchAccentPositions,
     segmentFurigana,

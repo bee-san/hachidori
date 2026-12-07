@@ -155,6 +155,67 @@ test("an accent-phrase pattern numbers each phrase and draws no drop at a phrase
   assert.equal(f.popup.querySelector(".gsm-hoshidicts-expression").dataset.pitchCategory, "heiban");
 });
 
+test("a position followed by kana shows that pronunciation in the pitch list and keeps the reading (#810)", t => {
+  const f = fixture(t);
+  const render = (expression, reading, pattern, options) => f.render(result(expression, reading,
+    [pitch("NHK", entry(0, pattern))]), options)[0].querySelector(".pronunciation");
+  const kana = node => [...node.querySelectorAll(".pronunciation-mora")].map(mora => mora.textContent).join("");
+  const notation = node => node.querySelector(".pronunciation-downstep-notation").textContent;
+  // 症候群 しょうこうぐん is said ショーコーグン [3].
+  const pattern = render("症候群", "しょうこうぐん", "LHHLLL ショーコーグン", { showPitchAccentGraph: true });
+  assert.deepEqual(levels(pattern), ["ショ:low>high", "ー:high>high", "コ:high>low", "ー:low>low", "グ:low>low",
+    "ン:low>low"]);
+  assert.equal(notation(pattern), "[3]");
+  assert.equal(pattern.dataset.pitchAccentDownstepPosition, "LHHLLL");
+  assert.equal(pattern.dataset.pitchCategory, "nakadaka");
+  assert.equal(pattern.title, "NHK: しょうこうぐん [3]", "the label keeps the reading");
+  assert.equal(pattern.querySelectorAll(".pronunciation-graph-dot, .pronunciation-graph-dot-downstep1").length, 6);
+  // The headword's reading is the reading, with the same pitch.
+  const reading = f.popup.querySelector(".gsm-hoshidicts-pitch-reading");
+  assert.equal(reading.textContent, "しょうこうぐん");
+  assert.equal(reading.dataset.pitchPosition, "3");
+  // A downstep number takes a pronunciation the same way.
+  const number = render("症候群", "しょうこうぐん", "3 ショーコーグン");
+  assert.deepEqual(levels(number), levels(pattern));
+  assert.equal(number.dataset.pitchAccentDownstepPosition, "3");
+  assert.equal(f.popup.querySelector(".gsm-hoshidicts-pitch-reading").dataset.pitchPosition, "3");
+  // So does an accent-phrase pattern.
+  const phrases = render("千載一遇", "せんざいいちぐう", "LHHH-.LHHH- センザイイチグー");
+  assert.equal(kana(phrases), "センザイイチグー");
+  assert.equal(notation(phrases), "[0]-[0]");
+  // Without kana the list shows the reading, as before.
+  assert.equal(kana(render("症候群", "しょうこうぐん", "LHHLLL")), "しょうこうぐん");
+});
+
+test("Show えい as a long vowel writes an い after an え-row mora as ー in the pitch list alone (#810)", t => {
+  const f = fixture(t);
+  const kana = node => [...node.querySelectorAll(".pronunciation-mora")].map(mora => mora.textContent).join("");
+  const render = (expression, reading, value, options = { pitchAccentLongEi: true }) => f.render(
+    result(expression, reading, [pitch("NHK", value)]), options)[0].querySelector(".pronunciation");
+  assert.equal(kana(render("先生", "せんせい", 3, {})), "せんせい", "off by default");
+  const sensei = render("先生", "せんせい", 3);
+  assert.deepEqual(levels(sensei), ["せ:low>high", "ん:high>high", "せ:high>low", "ー:low>low"]);
+  assert.equal(sensei.title, "NHK: せんせい [3]", "the label keeps the reading");
+  assert.equal(f.popup.querySelector(".gsm-hoshidicts-pitch-reading").textContent, "せんせい");
+  // Every え-row mora, a small ぇ and katakana; only the い next to it.
+  for (const [expression, reading, expected] of [["映画", "えいが", "えーが"], ["経緯", "けいい", "けーい"],
+    ["衛生兵", "えいせいへい", "えーせーへー"], ["シェイク", "しぇいく", "しぇーく"], ["メイド", "メイド", "メード"],
+    ["会員", "かいいん", "かいいん"], ["追い手", "おいて", "おいて"], ["家", "いえ", "いえ"]]) {
+    assert.equal(kana(render(expression, reading, 0)), expected);
+  }
+  // A pitch's own pronunciation lengthens the same way.
+  assert.equal(kana(render("先生", "せんせい", entry(0, "3 センセイ"))), "センセー");
+  // An い that starts an accent phrase is another word's.
+  assert.equal(kana(render("毛色", "けいろ", entry(0, "H.HL"))), "けいろ");
+  assert.equal(kana(render("毛色", "けいろ", entry(0, "HHL"))), "けーろ", "the rule knows no other boundary");
+  // The switch redraws an open popup's list and keeps its definitions.
+  render("先生", "せんせい", 3, {});
+  const card = f.popup.querySelector(".gsm-hoshidicts-glossary-card");
+  f.view.updateDictionaryPresentation({ pitchAccentLongEi: true });
+  assert.equal(kana(f.popup.querySelector(".pronunciation")), "せんせー");
+  assert.ok(card.isConnected && f.popup.querySelector(".gsm-hoshidicts-glossary-card") === card);
+});
+
 test("the overline reading pitch style draws the headword's pitch with the pronunciation list's Yomitan text", t => {
   const f = fixture(t);
   const [group] = f.render(result("食べる", "たべる", [pitch("NHK", 2)]), { pitchAccentFuriganaStyle: "overline" });

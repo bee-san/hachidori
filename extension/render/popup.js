@@ -27,7 +27,8 @@
   const METADATA_OPTION_KEYS = ["averageFrequency", "showFrequencyTagsWithAverage", "showFrequencyDictionaryNames",
     "compactFrequencyNumbers",
     "showPitchAccentFurigana", "pitchAccentFuriganaDictionary", "pitchAccentFuriganaStyle", "showPitchAccentBadge",
-    "showPitchAccentDictionaryNames", "showPitchAccentText", "showPitchAccentPosition", "showPitchAccentGraph", "hidePopupGrammarTags"];
+    "showPitchAccentDictionaryNames", "showPitchAccentText", "showPitchAccentPosition", "showPitchAccentGraph", "pitchAccentLongEi",
+    "hidePopupGrammarTags"];
 
   // Start at the leading visible card, not the largest visible definition.
   // A retained target keeps short cards navigable when scrolling is clamped.
@@ -725,7 +726,8 @@
     list.dataset.count = String(pitches.length);
     pitches.forEach((pitch, index) => {
       const item = createPronunciationPitchAccent(documentRef, reading, pitch, { text: display.showPitchAccentText,
-        position: display.showPitchAccentPosition, graph: display.showPitchAccentGraph, wordClasses: display.wordClasses,
+        position: display.showPitchAccentPosition, graph: display.showPitchAccentGraph,
+        longEi: display.pitchAccentLongEi, wordClasses: display.wordClasses,
         expression: display.expression });
       item.classList.add("gsm-hoshidicts-tag-pitch");
       item.dataset.index = String(index);
@@ -3192,6 +3194,7 @@
         showPitchAccentText = true,
         showPitchAccentPosition = true,
         showPitchAccentGraph = false,
+        pitchAccentLongEi = false,
         imageContext,
         isCurrent,
         onLayoutChange,
@@ -3232,6 +3235,7 @@
           showPitchAccentText: context.showPitchAccentText !== false,
           showPitchAccentPosition: context.showPitchAccentPosition !== false,
           showPitchAccentGraph: context.showPitchAccentGraph === true,
+          pitchAccentLongEi: context.pitchAccentLongEi === true,
           // Kifuku needs the term's word classes and expression; no option changes a group.
           wordClasses: parseTagList(result.term.rules),
           expression: String(result.term.expression || "").trim(),
@@ -3291,7 +3295,7 @@
       } else appendTranscriptions(ipaRow);
       const context = { dictionaryPresentation, averageFrequency, showFrequencyTagsWithAverage,
         showFrequencyDictionaryNames, compactFrequencyNumbers, showPitchAccentBadge: includePitch, showPitchAccentDictionaryNames,
-        showPitchAccentText, showPitchAccentPosition, showPitchAccentGraph };
+        showPitchAccentText, showPitchAccentPosition, showPitchAccentGraph, pitchAccentLongEi };
       updateFrequency(context);
       updatePitch(context);
       entry.append(frequencyRow, pitchRow, ipaRow);
@@ -3849,6 +3853,7 @@
             showPitchAccentText: renderContext.showPitchAccentText !== false,
             showPitchAccentPosition: renderContext.showPitchAccentPosition !== false,
             showPitchAccentGraph: renderContext.showPitchAccentGraph === true,
+            pitchAccentLongEi: renderContext.pitchAccentLongEi === true,
             language,
           }
         );
@@ -4104,7 +4109,7 @@
             .some(key => imageContext[key] !== appliedMetadata[key]) || nextModes !== appliedFrequencyModes;
           const grammarChanged = imageContext.hidePopupGrammarTags !== appliedMetadata.hidePopupGrammarTags;
           const pitchChanged = ["showPitchAccentBadge", "showPitchAccentDictionaryNames", "showPitchAccentText",
-            "showPitchAccentPosition", "showPitchAccentGraph"].some(key => imageContext[key] !== appliedMetadata[key]);
+            "showPitchAccentPosition", "showPitchAccentGraph", "pitchAccentLongEi"].some(key => imageContext[key] !== appliedMetadata[key]);
           let changed = false;
           let deferred = false;
           if (labelsChanged) changed = updateMetadataLabels(primaryMetadataCapsule, results[0]);

@@ -169,6 +169,7 @@ The keys are the renderer-owned controls, tagged `data-design-setting` in
 `showPitchAccentFurigana`, `pitchAccentFuriganaDictionary`, `pitchAccentFuriganaStyle`,
 `showPitchAccentColors`, `showPitchAccentBadge`, `showPitchAccentDictionaryNames`,
 `showPitchAccentText`, `showPitchAccentPosition`, `showPitchAccentGraph`,
+`pitchAccentLongEi`,
 `hidePopupGrammarTags`, `showCompactDefinitionSummary`,
 `compactDefinitionSummaryCount`, `compactDefinitionSummaryDictionary` and
 `customButtons`. Core applies Theme, Width, Height, Scale, Highlight the word on
