@@ -250,6 +250,20 @@ export async function buildAnkiFields(request, templates, { definition, audio = 
     return `${prefix}<b>${body}</b>${suffix}`;
   };
   const firstDictionary = () => term.glossaries[0]?.dictionary || "";
+  // {glossary-selection}: the dictionary the popup's selected text was in, when
+  // this note's result has it, and that text. A request without one (nothing
+  // selected, the relay API, older linked browsers) takes the first available.
+  const chosen = request.glossarySelection;
+  const hasEntry = dictionary => term.glossaries.some(row => row.dictionary === dictionary);
+  const chosenDictionary = () => (hasEntry(chosen?.dictionary) ? chosen.dictionary : undefined);
+  const selectedDefinition = dictionary => (dictionary ? definition({ dictionary,
+    passage: dictionary === chosen?.dictionary && typeof chosen.text === "string" && chosen.text ? chosen : null }) : "");
+  // Settings → Anki → Definition fields: the chosen dictionary when it is one
+  // of the group's, else the first of the group's dictionaries with an entry.
+  const groupDefinition = kind => {
+    const titles = request.definitionGroups?.[kind] ?? [];
+    return selectedDefinition(titles.includes(chosenDictionary()) ? chosen.dictionary : titles.find(hasEntry));
+  };
   // The relay API and older linked browsers send no address. Like Yomitan's
   // anki-note-data-creator.js, a missing or non-string one is blank.
   const pageUrl = () => typeof request.pageUrl === "string" ? escape(request.pageUrl) : "";
@@ -269,6 +283,9 @@ export async function buildAnkiFields(request, templates, { definition, audio = 
     "glossary-first": () => definition({ firstOnly: true }),
     "glossary-first-brief": () => definition({ firstOnly: true, brief: true }),
     "glossary-first-no-dictionary": () => definition({ firstOnly: true, noDictionary: true }),
+    "glossary-selection": () => selectedDefinition(chosenDictionary() ?? firstDictionary()),
+    "monolingual-definition": () => groupDefinition("monolingual"),
+    "bilingual-definition": () => groupDefinition("bilingual"),
     conjugation: () => request.trace.map(step => escape(step.name)).join(" « ") || escape(term.rules),
     "part-of-speech": () => {
       partsOfSpeech ??= partOfSpeechLabels(language);

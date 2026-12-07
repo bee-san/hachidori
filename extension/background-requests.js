@@ -1209,6 +1209,13 @@ function getAnkiMining() {
         return (hasDictionaryProfiles(state) ? projectDictionaryState(state, profileId ?? JAPANESE_PROFILE_ID)?.dictionaries
           : state?.dictionaries) ?? [];
       },
+      readGroups: async profileId => {
+        const { state } = await readDictionaryStorage();
+        const view = projectDictionaryState(state, profileId ?? JAPANESE_PROFILE_ID);
+        const titles = new Map((view?.dictionaries ?? []).filter(item => item.enabled !== false).map(item => [item.id, item.title]));
+        return (view?.groups ?? []).map(group => ({ id: group.id,
+          dictionaries: group.dictionaryIds.flatMap(id => (titles.has(id) ? [titles.get(id)] : [])) }));
+      },
       engine: fields => send(TARGET, fields), offscreen: fields => send("hachidori-anki-render", fields),
     });
   }

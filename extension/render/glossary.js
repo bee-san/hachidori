@@ -2724,8 +2724,60 @@
     return parts.join("").trim();
   }
 
+  // {glossary-selection}: the popup and an Anki field lay the same dictionary
+  // text out differently, so a selected passage is carried as its text without
+  // whitespace and the number of earlier places that text occurs.
+  function glossaryCharacters(contents) {
+    const characters = [];
+    for (const content of contents) {
+      const walker = content.ownerDocument.createTreeWalker(content, 4 /* NodeFilter.SHOW_TEXT */);
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        for (let offset = 0; offset < node.length; offset++) {
+          if (node.data[offset].trim()) characters.push({ node, offset });
+        }
+      }
+    }
+    return characters;
+  }
+  function passageStarts(characters, passage) {
+    const text = characters.map(({ node, offset }) => node.data[offset]).join("");
+    const starts = [];
+    for (let start = text.indexOf(passage); start >= 0; start = text.indexOf(passage, start + 1)) starts.push(start);
+    return starts;
+  }
+  // The part of `range` inside these definition elements, or null.
+  function glossaryPassage(range, contents) {
+    const characters = glossaryCharacters(contents);
+    const selected = characters.flatMap(({ node, offset }, index) =>
+      (range.comparePoint(node, offset) === 0 && range.comparePoint(node, offset + 1) === 0 ? [index] : []));
+    if (!selected.length) return null;
+    const text = selected.map(index => characters[index].node.data[characters[index].offset]).join("");
+    return { text, occurrence: passageStarts(characters, text).indexOf(selected[0]) };
+  }
+  // Wraps that passage in <b>; text the definitions do not have is left alone.
+  function boldGlossaryPassage(contents, passage) {
+    const characters = glossaryCharacters(contents);
+    const starts = passageStarts(characters, passage.text);
+    const start = starts[passage.occurrence] ?? starts[0];
+    if (start === undefined) return;
+    const spans = new Map();
+    for (const { node, offset } of characters.slice(start, start + passage.text.length)) {
+      spans.set(node, { start: spans.get(node)?.start ?? offset, end: offset + 1 });
+    }
+    for (const [node, span] of spans) {
+      const bold = node.ownerDocument.createElement("b");
+      const text = node.splitText(span.start);
+      text.splitText(span.end - span.start);
+      text.replaceWith(bold);
+      bold.append(text);
+    }
+  }
+
   return {
     glossaryToPlainText,
+    glossaryPassage,
+    boldGlossaryPassage,
     appendExpressionRuby,
     appendHeadword,
     appendStructuredImage,
