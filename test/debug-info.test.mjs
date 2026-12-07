@@ -273,3 +273,16 @@ test("the OPFS listing gives every file's path and size and each directory's tot
   assert.deepEqual(report.services.mcp, { capability: "mcp-configuration-v1", target: "hachidori-mcp",
     transport: "sharing-relay", hostLanguageSelection: true });
 });
+
+test("configuration says whether the dictionary groups Anki's definition fields use exist", async () => {
+  const stored = structuredClone(STORED);
+  Object.assign(stored.options, { ankiMonolingualGroup: "mono", ankiBilingualGroup: "removed" });
+  stored.dictionaryState = { schemaVersion: 1, revision: 2,
+    dictionaries: [{ id: "a", title: "A", enabled: true }, { id: "b", title: "B", enabled: false }],
+    groups: [{ id: "mono", name: "Monolingual", dictionaryIds: ["a", "b"] }] };
+  const report = await collectDebugInfo({ ...host({ stored }), targets: TARGETS });
+  assert.deepEqual(report.configuration.profiles[0].ankiDefinitionGroups, {
+    monolingual: { id: "mono", available: true, enabledDictionaries: 1 },
+    bilingual: { id: "removed", available: false, enabledDictionaries: 0 },
+  });
+});
