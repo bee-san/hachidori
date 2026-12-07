@@ -191,6 +191,10 @@
     audioAutoplay: false,
     anki: DEFAULT_ANKI,
     smallerAnkiCards: false,
+    // Anki → Definition fields: the dictionary groups {monolingual-definition}
+    // and {bilingual-definition} choose from, by group ID; "" is none.
+    ankiMonolingualGroup: "",
+    ankiBilingualGroup: "",
     // Anki → Video mining: YouTube caption lines' audio, GIF and video frame.
     youtubeMining: true,
     videoAudioFormat: "mp3",
