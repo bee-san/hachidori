@@ -1312,6 +1312,18 @@
             </label>
             <p id="smaller-anki-cards-help" class="field-hint">Remove dictionary styling and keep the text, line breaks, lists, tables, furigana and images. Links become plain text. Applies to every Template when adding or updating notes.</p>
           </fieldset>
+          <fieldset class="lookup-group" id="anki-definition-groups">
+            <legend data-search-keywords="monolingual bilingual glossary selection highlight dictionary group">Definition fields</legend>
+            <p class="field-hint">Keep one Anki field monolingual and another bilingual. Each gets the definition you selected text in when its dictionary is in the group, otherwise the first dictionary in the group that has the word. Make groups in <a href="#dictionaries">Dictionaries</a>.</p>
+            <label class="field"><span class="field-label">Monolingual dictionaries</span>
+              <select id="opt-anki-monolingual-group" aria-describedby="anki-monolingual-group-help"></select>
+              <span class="field-hint" id="anki-monolingual-group-help"></span>
+            </label>
+            <label class="field"><span class="field-label">Bilingual dictionaries</span>
+              <select id="opt-anki-bilingual-group" aria-describedby="anki-bilingual-group-help"></select>
+              <span class="field-hint" id="anki-bilingual-group-help"></span>
+            </label>
+          </fieldset>
           <fieldset class="lookup-group" id="video-mining-settings">
             <legend data-search-keywords="youtube netflix captions subtitles sentence audio gif">Video mining</legend>
             <label class="lookup-enable">
