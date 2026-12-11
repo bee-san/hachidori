@@ -39,6 +39,39 @@ export function pronunciationLanguage(code) {
   return pack === null ? null : { code, name: pack.name, speech: pack.host.ttsLanguage, url: pack.host.audioLanguage };
 }
 
+// Kokoro-82M through an OpenAI-compatible speech server such as Kokoro-FastAPI
+// (docker run -p 8880:8880 ghcr.io/remsky/kokoro-fastapi-cpu). The browser
+// cannot phonemize Japanese for Kokoro, so synthesis runs on that server.
+export const KOKORO_SERVER_URL = "http://127.0.0.1:8880";
+// Kokoro v1.0's voice for each language it speaks; the voice's first letter
+// selects the server's phonemizer.
+const KOKORO_VOICES = { ja: "jf_alpha", zh: "zf_xiaobei", en: "af_heart", es: "ef_dora", fr: "ff_siwis",
+  hi: "hf_alpha", it: "if_sara", pt: "pf_dora" };
+
+export function kokoroDefaultVoice(code = "ja") {
+  return KOKORO_VOICES[String(code).split(/[-_]/u)[0].toLowerCase()] ?? "";
+}
+
+/**
+ * The one pronunciation a Kokoro source offers. Its URL names the speech it
+ * requests, so caches and Anki selections tell terms and voices apart; the
+ * repository POSTs `speech` to it.
+ * @param {{ type: string, url: string, voice: string }} source
+ * @param {{ expression: string, reading: string }} term
+ * @param {{ code: string, name: string } | null} language
+ */
+export function kokoroCandidate(source, term, language = null) {
+  const voice = source.voice.trim() || kokoroDefaultVoice(language?.code);
+  if (!voice) throw new Error(`Kokoro has no ${language.name} voice. Enter a Kokoro voice for this source in Audio Settings.`);
+  const input = source.type === "kokoro-reading" ? term.reading || term.expression : term.expression;
+  const base = new URL(httpUrl(source.url.trim() || KOKORO_SERVER_URL));
+  const endpoint = /\/audio\/speech\/?$/u.test(base.pathname) ? base
+    : new URL("v1/audio/speech", base.href.replace(/\/?(?:[?#].*)?$/u, "/"));
+  endpoint.search = new URLSearchParams({ voice, input }).toString();
+  return { url: httpUrl(endpoint.href), name: `Kokoro ${voice}`,
+    speech: { model: "kokoro", input, voice, response_format: "mp3", stream: false } };
+}
+
 export function parseAudioSourceList(value) {
   if (value?.type !== "audioSourceList" || !Array.isArray(value.audioSources)
       || Object.keys(value).some(key => !["type", "audioSources"].includes(key))) {

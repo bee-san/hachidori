@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { selectExtensionApi } from "./browser-api.js";
 import { reorderSettingsRows } from "./settings-dom.js";
+import { KOKORO_SERVER_URL, kokoroDefaultVoice } from "./audio-sources.js";
 // A BCP 47 tag's primary language subtag, which speech.js matches voices by.
 const primaryLanguage = tag => String(tag ?? "").split(/[-_]/u)[0].toLowerCase();
 function labelControl(control, label) {
@@ -119,22 +120,27 @@ export function createAudioSettingsController({ document, readSources, editSourc
       <div class="audio-source-actions"><button type="button" class="ghost audio-up"><span class="hd-icon" data-icon="arrow-up" aria-hidden="true"></span></button><button type="button" class="ghost audio-down"><span class="hd-icon" data-icon="arrow-down" aria-hidden="true"></span></button>
       <button type="button" class="ghost audio-remove">Remove</button></div></div>
       <label class="field"><span class="field-label">Source type</span><select class="audio-type"></select></label>
-      <label class="field audio-url-field"><span class="field-label">URL template</span><input class="audio-url" type="text" spellcheck="false" autocomplete="off"></label>
+      <label class="field audio-url-field"><span class="field-label audio-url-label">URL template</span><input class="audio-url" type="text" spellcheck="false" autocomplete="off"></label>
       <label class="field audio-voice-field"><span class="field-label">Voice</span><select class="audio-voice"></select></label>
+      <label class="field audio-kokoro-field"><span class="field-label">Kokoro voice</span><input class="audio-kokoro" type="text" spellcheck="false" autocomplete="off"></label>
       <div class="audio-test-line"><button type="button" class="ghost audio-test">Test</button><output class="audio-test-status" aria-live="polite"></output></div>`;
     const row = { element, voiceVersion: -1 };
-    for (const name of ["enabled", "number", "type", "url", "voice", "up", "down", "remove", "test"]) {
+    for (const name of ["enabled", "number", "type", "url", "voice", "kokoro", "up", "down", "remove", "test"]) {
       row[name] = element.querySelector(`.audio-${name}`);
     }
     row.status = element.querySelector(".audio-test-status");
     row.urlField = element.querySelector(".audio-url-field");
     row.voiceField = element.querySelector(".audio-voice-field");
+    row.urlLabel = element.querySelector(".audio-url-label");
+    row.kokoroField = element.querySelector(".audio-kokoro-field");
     for (const type of window.HDReaderOptions.AUDIO_SOURCE_TYPES) row.type.add(new window.Option(labels[type], type));
-    for (const name of ["enabled", "type", "url", "voice"]) row[name].id = `opt-audio-${name}-${source.id}`;
+    for (const name of ["enabled", "type", "url", "voice", "kokoro"]) row[name].id = `opt-audio-${name}-${source.id}`;
     row.enabled.addEventListener("change", () => change(source.id, { enabled: row.enabled.checked }));
-    row.type.addEventListener("change", () => change(source.id, { type: row.type.value, url: "", voice: "" }));
+    row.type.addEventListener("change", () => change(source.id, { type: row.type.value,
+      url: row.type.value.startsWith("kokoro") ? KOKORO_SERVER_URL : "", voice: "" }));
     row.url.addEventListener("input", () => change(source.id, { url: row.url.value }));
     row.voice.addEventListener("change", () => change(source.id, { voice: row.voice.value }));
+    row.kokoro.addEventListener("input", () => change(source.id, { voice: row.kokoro.value }));
     row.up.addEventListener("click", () => move(source.id, -1));
     row.down.addEventListener("click", () => move(source.id, 1));
     row.remove.addEventListener("click", () => {
@@ -185,9 +191,18 @@ export function createAudioSettingsController({ document, readSources, editSourc
         if (row[key] !== document.activeElement && row[key].value !== source[key]) row[key].value = source[key];
       }
       const speech = source.type.startsWith("text-to-speech");
+      const kokoro = source.type.startsWith("kokoro");
       if (row.urlField.hidden !== speech) row.urlField.hidden = speech;
       if (row.voiceField.hidden === speech) row.voiceField.hidden = !speech;
+      if (row.kokoroField.hidden === kokoro) row.kokoroField.hidden = !kokoro;
+      const urlLabel = kokoro ? "Server URL" : "URL template";
+      if (row.urlLabel.textContent !== urlLabel) row.urlLabel.textContent = urlLabel;
       if (speech) renderVoice(row, source);
+      if (kokoro) {
+        if (row.kokoro !== document.activeElement && row.kokoro.value !== source.voice) row.kokoro.value = source.voice;
+        const placeholder = kokoroDefaultVoice(language()?.code);
+        if (row.kokoro.placeholder !== placeholder) row.kokoro.placeholder = placeholder;
+      }
       if (row.up.disabled !== (index === 0)) row.up.disabled = index === 0;
       if (row.down.disabled !== (index === sources.length - 1)) row.down.disabled = index === sources.length - 1;
       for (const [key, label] of [["up", "Move up"], ["down", "Move down"], ["remove", "Remove"]]) {

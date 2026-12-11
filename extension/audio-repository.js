@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { createAudioCache } from "./audio-cache.js";
-import { audioSourceUrl, parseAudioSourceList } from "./audio-sources.js";
+import { audioSourceUrl, kokoroCandidate, parseAudioSourceList } from "./audio-sources.js";
 
 export async function selectedAudioPlan(repository, sources, term, selection, signal, language = null) {
   const source = sources.find(source => source.id === selection.sourceId && JSON.stringify(source) === selection.sourceKey);
@@ -49,10 +49,12 @@ export function createAudioRepository({ window, fetch, now = () => performance.n
   }
 
   // `request` names what failed: the pronunciation list or the recording.
-  async function response(url, signal, request) {
+  // `body` is JSON to POST: a Kokoro candidate's speech request.
+  async function response(url, signal, request, body = null) {
     let result;
     try {
-      result = await fetch(url, { credentials: "omit", signal });
+      result = await fetch(url, body === null ? { credentials: "omit", signal }
+        : { method: "POST", credentials: "omit", signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     } catch (error) {
       signal.throwIfAborted();
       throw new Error(`${request} could not be downloaded (${error.message}).`);
@@ -85,6 +87,7 @@ export function createAudioRepository({ window, fetch, now = () => performance.n
       if (cached) return cached;
       let found = [];
       if (source.type.startsWith("text-to-speech")) found = [{ name: source.voice || `Automatic ${language?.name ?? "Japanese"}` }];
+      else if (source.type.startsWith("kokoro")) found = [kokoroCandidate(source, term, language)];
       else if (source.url) {
         const url = audioSourceUrl(source.url, term, language?.url);
         if (source.type === "custom") found = [{ url, name: "" }];
@@ -99,7 +102,9 @@ export function createAudioRepository({ window, fetch, now = () => performance.n
       let entry = media.get(candidate.url);
       if (entry) entry.users += 1;
       else {
-        const blob = await (await response(candidate.url, signal, "The recording")).blob();
+        const blob = candidate.speech
+          ? await (await response(candidate.url, signal, "Kokoro speech", candidate.speech)).blob()
+          : await (await response(candidate.url, signal, "The recording")).blob();
         signal.throwIfAborted();
         entry = { blob, url: window.URL.createObjectURL(blob), users: 1, retained: false };
         entry.retained = media.set(candidate.url, entry, blob.size + encoder.encode(candidate.url).byteLength);

@@ -402,7 +402,8 @@
   const FREQUENCY_ORDERS = ["auto", "ascending", "descending", "disabled"];
   const OPTION_KEYS = Object.keys(DEFAULT_OPTIONS);
   const AUDIO_SOURCE_LABELS = { custom: "Audio URL", "custom-json": "Yomitan JSON",
-    "text-to-speech": "Speech: term", "text-to-speech-reading": "Speech: reading" };
+    "text-to-speech": "Speech: term", "text-to-speech-reading": "Speech: reading",
+    kokoro: "Kokoro: term", "kokoro-reading": "Kokoro: reading" };
   const AUDIO_SOURCE_TYPES = Object.keys(AUDIO_SOURCE_LABELS);
   function sameFields(left, right, keys) {
     return keys.every(key => Object.hasOwn(left, key) && left[key] === right[key]);

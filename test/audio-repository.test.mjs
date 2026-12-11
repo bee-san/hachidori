@@ -106,3 +106,19 @@ test("list and recording failures say which request failed, with its HTTP status
   });
   await assert.rejects(repository.acquire(candidate, controller.signal), { name: "AbortError" });
 });
+
+test("a Kokoro source POSTs its speech request to the server and caches each term and voice apart", async () => {
+  const f = fixture();
+  const kokoro = { id: "kokoro", type: "kokoro-reading", enabled: true, url: "http://127.0.0.1:8880", voice: "" };
+  const [found] = await f.repository.candidates(kokoro, term, signal());
+  assert.equal(f.requests.length, 0, "discovery needs no request");
+  assert.equal(found.url, "http://127.0.0.1:8880/v1/audio/speech?voice=jf_alpha&input=%E3%81%8D%E3%81%8F");
+  assert.deepEqual(found.speech, { model: "kokoro", input: "きく", voice: "jf_alpha", response_format: "mp3", stream: false });
+  const lease = await f.repository.acquire(found, signal()); lease.release();
+  assert.equal(f.requests[0].options.method, "POST");
+  assert.deepEqual(JSON.parse(f.requests[0].options.body), found.speech);
+  const [byTerm] = await f.repository.candidates({ ...kokoro, type: "kokoro", voice: "jm_kumo" }, term, signal());
+  assert.equal(byTerm.speech.input, "聞く");
+  assert.notEqual(byTerm.url, found.url);
+  f.repository.clear();
+});
