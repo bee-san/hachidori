@@ -517,8 +517,10 @@ const designResult = { matched: "食べた", deinflected: "食べる", preproces
     ],
     pitches: [
       { dictionary: "NHK", pitches: [{ position: 2, pattern: "", nasal: [], devoice: [] }], transcriptions: [] },
-      // The second has えい in a pronunciation of its own, for Show えい as a long vowel.
+      // The second has えい in a pronunciation of its own, for Show えい as a long vowel,
+      // and repeats NHK's [2], for Hide repeated pitch accents.
       { dictionary: "Daijirin", pitches: [{ position: 0, pattern: "", nasal: [], devoice: [] },
+        { position: 2, pattern: "", nasal: [], devoice: [] },
         { position: 0, pattern: "LHHH タベイル", nasal: [], devoice: [] }], transcriptions: [] },
     ],
     glossaries: [
@@ -542,6 +544,7 @@ const DESIGN_FLIPS = [
   ["pitchAccentFuriganaStyle", "overline"],
   ["showPitchAccentBadge", false], ["showPitchAccentDictionaryNames", false], ["showPitchAccentText", false],
   ["showPitchAccentPosition", false], ["showPitchAccentGraph", true], ["pitchAccentLongEi", true],
+  ["deduplicatePitchAccents", false],
   ["hidePopupGrammarTags", false],
   ["showCompactDefinitionSummary", true],
   ["compactDefinitionSummaryCount", 1, { showCompactDefinitionSummary: true }],
