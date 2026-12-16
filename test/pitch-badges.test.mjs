@@ -90,7 +90,8 @@ test("every entry shows every pitch accent, however many frequency tags come fir
   for (const count of [0, 12, 20]) {
     const ranked = value => ({ ...value, term: { ...value.term, frequencies: frequencies(count) } });
     for (const averageFrequency of [false, true]) {
-      const options = { averageFrequency, expandAll: true };
+      // Every dictionary's own accents, with Hide repeated pitch accents off.
+      const options = { averageFrequency, expandAll: true, deduplicatePitchAccents: false };
       const what = `${count} frequency lists, average ${averageFrequency}`;
       f.render([ranked(phrase), ranked(word)], options);
       const [first, later] = f.popup.querySelectorAll(".gsm-hoshidicts-entry");
@@ -104,14 +105,16 @@ test("every entry shows every pitch accent, however many frequency tags come fir
     }
   }
   // Without a budget, a dictionary that lists one accent twice still draws it once.
-  f.render(result("非常", "ひじょう", [pitch("Pitch 1", 0, 0, 1)]));
+  f.render(result("非常", "ひじょう", [pitch("Pitch 1", 0, 0, 1)]), { deduplicatePitchAccents: false });
   assert.deepEqual(shown(f.popup), [["Pitch 1", "[0]", "[1]"]]);
 });
 
 test("a dictionary's accents share one group and a string pattern reads as its downstep", t => {
   const f = fixture(t);
   // hoshidicts hands Yomitan's "LHL" over as { position: 0, pattern: "LHL" }.
-  const [group] = f.render(result("橋", "はし", [pitch("Kanjium", entry(0, "LHL"), 2, 0)]));
+  // Hide repeated pitch accents would show its [2] once.
+  const [group] = f.render(result("橋", "はし", [pitch("Kanjium", entry(0, "LHL"), 2, 0)]),
+    { deduplicatePitchAccents: false });
   const pronunciations = [...group.querySelectorAll(".pronunciation")];
   assert.equal(group.querySelector(".pronunciation-list").dataset.count, "3");
   assert.deepEqual(pronunciations.map(node => node.querySelector(".pronunciation-downstep-notation").textContent),
@@ -431,4 +434,16 @@ test("a headword spelt in its reading's kana carries its own pitch, and one spel
   assert.equal(expression().querySelector(".gsm-hoshidicts-pitch-contour, ruby"), null);
   assert.equal(expression().textContent, "昭和");
   assert.equal(expression().querySelectorAll(".gsm-hoshidicts-kanji-link").length, 2);
+});
+
+test("Hide repeated pitch accents shows an accent once, under its first dictionary", t => {
+  const f = fixture(t);
+  // Daijirin's LHH is NHK's [0]; Kanjium only repeats it and has no group.
+  const value = result("昭和", "しょうわ", [pitch("NHK", 0), pitch("Daijirin", entry(0, "LHH"), 1),
+    pitch("Kanjium", 0)]);
+  const shown = groups => groups.map(group => [group.dataset.dictionary,
+    [...group.querySelectorAll(".pronunciation-downstep-notation")].map(node => node.textContent)]);
+  assert.deepEqual(shown(f.render(value)), [["NHK", ["[0]"]], ["Daijirin", ["[1]"]]]);
+  assert.deepEqual(shown(f.render(value, { deduplicatePitchAccents: false })),
+    [["NHK", ["[0]"]], ["Daijirin", ["[0]", "[1]"]], ["Kanjium", ["[0]"]]]);
 });
