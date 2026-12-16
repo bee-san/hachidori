@@ -1485,6 +1485,8 @@ function lookupCountsRenderStage({ HDGlossary, HDPopup, document, window, candid
 // jsdom has no layout: entries and cards sit at fixed content offsets and move
 // with the stubbed scroller, which starts 100px down the page and is 200px tall.
 // A later entry's own 20px header opens it; navigation lands just below it.
+// The stubbed scrollTo applies its target at once, so the end position a
+// smooth navigation records is the scroller's position in this stage.
 function keybindEntryRenderStage({ HDGlossary, HDPopup, document, window, candidate, result }) {
   const popup = document.createElement("div");
   document.body.appendChild(popup);
@@ -1523,7 +1525,7 @@ function keybindEntryRenderStage({ HDGlossary, HDPopup, document, window, candid
     const moved = view.focusEntry({ offset: 1 });
     layout();
     const expandedToNext = moved && expanded.length === 1 && view.currentEntryIndex() === 1 && scrolls.at(-1).top === 320
-      && scrolls.at(-1).behavior === "instant";
+      && scrolls.at(-1).behavior === "smooth";
     const clamped = view.focusEntry({ offset: 5 }) && view.currentEntryIndex() === 2 && scrolls.at(-1).top === 620;
     const first = view.focusEntry("first") && view.currentEntryIndex() === 0 && scrolls.at(-1).top === 0;
     scrollTop = 30; // Alpha is still partly visible; Beta must be the next stop.
@@ -1536,9 +1538,9 @@ function keybindEntryRenderStage({ HDGlossary, HDPopup, document, window, candid
     const reset = view.currentEntryIndex() === 0 && view.focusEntry({ dictionary: 1 }) === false;
     view.renderNotice("No results", candidate);
     const empty = view.focusEntry("last") === false;
-    check("keybind entry navigation expands Show more, clamps, follows clicks and moves instantly between dictionary cards",
+    check("keybind entry navigation expands Show more, clamps, follows clicks and moves with an animated scroll between dictionary cards",
       initial && expandedToNext && clamped && first && nextDictionary && previousDictionary && clicked && last && reset && empty
-        && scrolls.every(scroll => scroll.behavior === "instant"),
+        && scrolls.every(scroll => scroll.behavior === "smooth"),
       JSON.stringify({ initial, expandedToNext, clamped, first, nextDictionary, previousDictionary, clicked, last, reset, empty,
         expanded, scrolls, current: view.currentEntryIndex() }));
   } finally { view.destroy(); popup.remove(); }
