@@ -2753,6 +2753,9 @@
     // scroll puts another entry in the pinned header (renderResultPanel).
     let currentEntry = null;
     let dictionaryNavigation = null;
+    // The end position of the scroll scrollToEntry last issued, which a smooth
+    // scroll has not reached yet when its caller reads state back.
+    let navigationScrollEnd = 0;
     let shownResult = null;
     const entryNodes = () => [...contentScroll.querySelectorAll(
       ":scope > .gsm-hoshidicts-tab-panel > .gsm-hoshidicts-entry, :scope > .gsm-hoshidicts-kanji-entry")];
@@ -2781,7 +2784,17 @@
       const edge = header ? header.getBoundingClientRect().bottom : target.getBoundingClientRect().top;
       const top = index === 0 && target === currentEntry ? 0
         : (edge - contentScroll.getBoundingClientRect().top) * getCoordinateScale() + contentScroll.scrollTop;
-      contentScroll.scrollTo({ top, behavior: "instant" });
+      // Issue #834: the jump is animated, as in Yomitan, except for a reader
+      // who prefers reduced motion.
+      const reducedMotion = typeof windowRef.matchMedia === "function"
+        && windowRef.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      contentScroll.scrollTo({ top, behavior: reducedMotion ? "instant" : "smooth" });
+      // A smooth scroll does not move scrollTop synchronously, so the end
+      // position is computed, clamped as the browser clamps the scroll, for
+      // dictionary navigation to anchor its next move to. Where the content
+      // does not scroll, the current position is the end position.
+      const maxScroll = contentScroll.scrollHeight - contentScroll.clientHeight;
+      navigationScrollEnd = maxScroll > 0 ? Math.max(0, Math.min(top, maxScroll)) : contentScroll.scrollTop;
       shownResult?.update({ navigated: true });
       return true;
     }
@@ -2805,7 +2818,9 @@
         const found = findDifferentDictionary(entries, index, sign, contentScroll, cardsOf, dictionaryOf, dictionaryNavigation);
         if (!found) return false;
         scrollToEntry(entries, found.index, found.target);
-        dictionaryNavigation = { entry: entries[found.index], target: found.target, scrollTop: contentScroll.scrollTop };
+        // The smooth scroll is still under way; the end position is where the
+        // next move anchors, not the position the animation has reached.
+        dictionaryNavigation = { entry: entries[found.index], target: found.target, scrollTop: navigationScrollEnd };
         return true;
       };
       return search(nodes) || (sign > 0 && expandEntries() && search(entryNodes()));
