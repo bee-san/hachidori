@@ -306,3 +306,12 @@ test("dictionary uploads forward to the host, rebuilt from the fields each step 
     assert.throws(() => allowLinkedImportRequest({ target: LINKED_IMPORT_TARGET, ...bad }), /dictionary upload/u, bad.type);
   }
 });
+
+test("a linked Add carries the popup's selected definition, not the host's groups", () => {
+  const glossarySelection = { dictionary: "選択辞書", text: "猫", occurrence: 1 };
+  const request = { glossarySelection, term: { expression: "猫", reading: "ねこ" }, generation: 3,
+    definitionGroups: { monolingual: ["選択辞書"] } };
+  const result = allowLinkedAnkiRequest({ target: "hachidori-anki", type: "hd_anki_submit", requestId: "selection", request });
+  assert.deepEqual(result.request.glossarySelection, glossarySelection);
+  assert.equal(result.request.definitionGroups, undefined);
+});

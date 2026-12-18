@@ -77,6 +77,8 @@ export function createAnkiWorkerService({
   readProfile = async () => null,
   readOptionsAndProfile = async profileId => Promise.all([readOptions(profileId), readProfile(profileId)]),
   readDictionaries,
+  // The profile's dictionary groups: [{ id, dictionaries }], enabled titles in group order.
+  readGroups = async () => [],
   engine,
   offscreen,
   duplicateIndex,
@@ -147,7 +149,8 @@ export function createAnkiWorkerService({
   const render = async (request, templates, audio, resources) => {
     const profile = resources.profile ?? null;
     const segments = await sentenceSegments(request, templates, profile);
-    return offscreen({ type: "hd_anki_fields", request: segments ? { ...request, sentenceSegments: segments } : request,
+    return offscreen({ type: "hd_anki_fields",
+      request: { ...request, definitionGroups: resources.definitionGroups, ...(segments ? { sentenceSegments: segments } : {}) },
       templates, audio, dictionaryPaths: resources.dictionaryPaths, compactGlossary: resources.compactGlossary === true,
       compactGlossaries: resources.compactGlossaries === true,
       // The note builder writes the profile's language (docs/languages.md 12).
@@ -310,6 +313,11 @@ export function createAnkiWorkerService({
       const button = buttonId === undefined ? null
         : options.customButtons.find(candidate => candidate.id === buttonId && candidate.type === "anki");
       if (buttonId !== undefined && (button?.templateId !== templateId || !button.markers)) return null;
+      // A button's substitutions may write a group marker its Template does not use.
+      const usesGroups = [...Object.values(template.fieldTemplates ?? {}).flatMap(field => ankiTemplateMarkerNames(field.value)),
+        ...Object.values(button?.markers ?? {})].some(name => name === "monolingual-definition" || name === "bilingual-definition");
+      const groups = usesGroups ? await readGroups(profileId) : [];
+      const groupDictionaries = id => groups.find(group => group.id === id)?.dictionaries ?? [];
       return {
         ...inLanguage(template, profile),
         ...(button === null ? {} : { markerSubstitutions: button.markers }),
@@ -318,6 +326,10 @@ export function createAnkiWorkerService({
         // Compact popup and Anki between a preflight and Add refuses the stale Add.
         compactGlossary: options.smallerAnkiCards === true,
         compactGlossaries: options.glossaryLayoutMode === "compact-popup-anki",
+        // And the dictionaries {monolingual-definition} and {bilingual-definition}
+        // choose from, so regrouping them refuses the stale Add as well.
+        ...(usesGroups ? { definitionGroups: { monolingual: groupDictionaries(options.ankiMonolingualGroup),
+          bilingual: groupDictionaries(options.ankiBilingualGroup) } } : {}),
         // Likewise for the Netflix and YouTube mining switches,
         // which decide whether a request from the site gets its sentence audio.
         netflixMining: options.experimental.netflixMining === true,
@@ -336,6 +348,7 @@ export function createAnkiWorkerService({
           || typeof request.term.reading !== "string") throw new Error("Mining requires a current dictionary result.");
       const resources = { dictionaryPaths: {}, compactGlossary: current.config.compactGlossary === true,
         compactGlossaries: current.config.compactGlossaries === true,
+        definitionGroups: current.config.definitionGroups,
         audioPrepared: false, audio: null, deferDuplicateCheck: false,
         ...(current.config.profile ? { profile: current.config.profile } : {}) };
       if (preflight && Object.values(current.resolved.templates).length === 1
