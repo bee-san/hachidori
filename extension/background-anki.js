@@ -514,6 +514,15 @@ function withAnkiProfile(message) {
   };
 }
 
+// A popup's readiness in one request. A linked browser's entries are bound to
+// this host's Anki configuration, as its single preflights are.
+async function preflightBatch(service, message, linkedClient) {
+  const replies = linkedClient
+    ? await service.preflightManyClient(message.requests.map(hostLinkedAnkiRequest))
+    : await service.preflightMany(message.requests);
+  return { replies };
+}
+
 function answerAnkiRequest(message, sender, linkedClient = false) {
   return Promise.resolve().then(async () => {
     message = withAnkiProfile(message);
@@ -536,9 +545,6 @@ function answerAnkiRequest(message, sender, linkedClient = false) {
     if (linkedClient && message.type === "hd_anki_preflight") {
       return service.preflightClient(hostLinkedAnkiRequest(message.request));
     }
-    if (linkedClient && message.type === "hd_anki_preflight_batch") {
-      return { replies: await service.preflightManyClient(message.requests.map(hostLinkedAnkiRequest)) };
-    }
     if (linkedClient && message.type === "hd_anki_submit") {
       return service.submitClient(hostLinkedAnkiRequest(message.request), message.clientMedia);
     }
@@ -546,7 +552,7 @@ function answerAnkiRequest(message, sender, linkedClient = false) {
       return service.browse(hostLinkedAnkiRequest(message.request));
     }
     if (message.type === "hd_anki_status") return singleProfileStatus(message, await service.status(message.templateId));
-    if (message.type === "hd_anki_preflight_batch") return { replies: await service.preflightMany(message.requests) };
+    if (message.type === "hd_anki_preflight_batch") return preflightBatch(service, message, linkedClient);
     return service[ANKI_METHODS[message.type]](message.type === "hd_anki_browse"
       ? message.request ?? message.expression : message.request);
   }).then(result => workerReply(message, result), error => failureReply(message, error));
