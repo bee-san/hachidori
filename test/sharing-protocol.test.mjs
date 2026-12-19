@@ -227,6 +227,23 @@ test("the host allowlists linked Anki operations and strips endpoint credentials
   assert.throws(() => allowLinkedAnkiRequest({
     target: "hachidori-anki", type: "hd_anki_screenshot", requestId: "capture",
   }), /unsupported linked Anki request/u);
+  // A popup batch keeps each entry's mining fields and nothing else.
+  assert.deepEqual(allowLinkedAnkiRequest({
+    target: "hachidori-anki", type: "hd_anki_preflight_batch", requestId: 8, url: "https://client.invalid/anki",
+    requests: [request, { term: request.term, templateId: "default", buttonId: "kana", apiKey: "nope" }],
+  }), {
+    target: "hachidori-anki", type: "hd_anki_preflight_batch", requestId: 8,
+    requests: [
+      allowLinkedAnkiRequest({ target: "hachidori-anki", type: "hd_anki_preflight", request }).request,
+      { term: request.term, templateId: "default", buttonId: "kana" },
+    ],
+  });
+  assert.throws(() => allowLinkedAnkiRequest({
+    target: "hachidori-anki", type: "hd_anki_preflight_batch", request,
+  }), /malformed linked Anki request/u);
+  assert.throws(() => allowLinkedAnkiRequest({
+    target: "hachidori-anki", type: "hd_anki_preflight_batch", requests: [{ term: request.term, templateId: "\n" }],
+  }), /Template/u);
   assert.deepEqual(allowLinkedAnkiDiscoveryRequest({
     target: "hoshidicts-worker",
     type: "hd_anki_discover",

@@ -65,6 +65,10 @@ async function sharingHostStage() {
         reading: request.term.reading,
       } };
     },
+    preflightManyClient(requests) {
+      hostAnkiCalls.push(["preflightManyClient", structuredClone(requests)]);
+      return requests.map(() => ({ state: "addable", canAdd: true }));
+    },
     submitClient(request, clientMedia) {
       hostAnkiCalls.push(["submitClient", structuredClone(request), structuredClone(clientMedia)]);
       return { state: "added", noteId: 71, warnings: [] };
@@ -149,7 +153,7 @@ async function sharingHostStage() {
       && JSON.stringify(listening.sharing.clients[0].capabilities) === JSON.stringify(["linked-anki-v1"])
       && listening.sharing.clients[0].address === "127.0.0.1" && listening.sharing.clients[0].local === true
       && hello?.kind === "hello" && hello.protocol === 1 && hello.version === "0.0.0-smoke" && hello.name === "another browser" && hello.dictionaryCount === 1
-      && JSON.stringify(hello.capabilities) === JSON.stringify(["linked-anki-v1", "linked-anki-v2", "linked-buttons-v1", "hoshidicts-api-v1", "linked-import-v1", "mcp-configuration-v1"])
+      && JSON.stringify(hello.capabilities) === JSON.stringify(["linked-anki-v1", "linked-anki-v2", "linked-buttons-v1", "hoshidicts-api-v1", "linked-import-v1", "mcp-configuration-v1", "linked-preflight-batch-v1"])
       && JSON.stringify(Object.keys(hello.snapshot).sort()) === JSON.stringify(["customDictionarySource", "dictionaryState", "dictionaryUpdates", "lookupStats", "options",
         "wordStatusOverrides"])
       && hello.snapshot.options === null,
@@ -471,6 +475,21 @@ async function sharingHostStage() {
     JSON.stringify({ linkedSetup, hostSetupCalls, ankiView, ankiStatus, staleHostKey, ankiPreflight, ankiSubmit, ankiBrowse,
       staleBrowse, ankiMaturity, hostScreenshot, hostAnkiCalls }));
 
+  // A linked popup's batch is one host preflight, as a local popup's is (#839).
+  const callsBeforeBatch = hostAnkiCalls.length;
+  const ankiBatch = await askAnki("anki-preflight-batch", "hd_anki_preflight_batch", {
+    requests: [ankiRequest, { ...ankiRequest, term: { expression: "犬", reading: "いぬ" } }],
+  });
+  const batchCalls = hostAnkiCalls.slice(callsBeforeBatch);
+  check("a host answers a linked popup's preflight batch as one batch bound to its own Anki configuration",
+    ankiBatch.response?.ok === true && ankiBatch.response.type === "hd_anki_preflight_batch_result"
+      && ankiBatch.response.replies?.length === 2 && ankiBatch.response.replies.every(reply => reply.state === "addable")
+      && batchCalls.length === 1 && batchCalls[0][0] === "preflightManyClient"
+      && JSON.stringify(batchCalls[0][1].map(request => request.term.expression)) === JSON.stringify(["猫", "犬"])
+      && batchCalls[0][1].every(request => request.configKey === "host-config" && request.url === undefined
+        && request.apiKey === undefined && request.anki === undefined),
+    JSON.stringify({ ankiBatch, batchCalls }));
+
   socket.drop();
   await settle();
   const relayedBeforeLateFrame = relayed.length;
@@ -755,9 +774,9 @@ async function sharingClientStage() {
   const ankiStatus = await askLinkedAnki("hd_anki_status", {}, { available: true, configKey: "host-config" });
   const ankiPreflight = await askLinkedAnki("hd_anki_preflight", { request: linkedRequest },
     { state: "addable", canAdd: true, clientSpeech: linkedSpeech });
-  // A popup batch crosses the link as today's single preflights, sent
-  // together, so a host without batches keeps answering. The host replies
-  // out of order; each reply still lands on its own entry.
+  // To a host without batches, a popup batch crosses the link as single
+  // preflights, sent together. The host replies out of order; each reply
+  // still lands on its own entry.
   const batchRequests = [structuredClone(linkedRequest),
     { ...structuredClone(linkedRequest), term: { expression: "犬", reading: "いぬ" } }];
   const batchStart = socket.requests().length;
@@ -773,7 +792,7 @@ async function sharingClientStage() {
     } });
   }
   const batched = await batching;
-  check("a linked browser forwards a popup batch to its host as single preflights and keeps each reply with its entry",
+  check("a linked browser forwards a popup batch to a host without batches as single preflights and keeps each reply with its entry",
     batchForwards.length === 2
       && batchForwards.every((forwarded, index) => forwarded.message.target === "hachidori-anki"
         && forwarded.message.type === "hd_anki_preflight"
@@ -1489,6 +1508,42 @@ async function sharingTransitionStage() {
       JSON.stringify({ blockedOnExport, submitted, switched, remoteAnkiCalls,
         sockets: remote.sockets.map(socket => [socket.url, socket.readyState]) }));
   } finally { remote.dispose(); }
+
+  const speechChecks = [];
+  const batching = await fixture({ ankiService: {
+    async preflightClientSpeech(request) { speechChecks.push(structuredClone(request)); return { available: true }; },
+  } });
+  try {
+    batching.hello.capabilities = ["linked-anki-v1", "linked-anki-v2", "linked-buttons-v1", "linked-preflight-batch-v1"];
+    await batching.finishLinks([batching.link()]);
+    const socket = batching.sockets.at(-1);
+    const requests = [
+      { term: { expression: "猫", reading: "ねこ" }, generation: 7, trace: [], configKey: "linked:host" },
+      { term: { expression: "犬", reading: "いぬ" }, generation: 7, trace: [], configKey: "linked:host", youtube: { videoId: "v" } },
+      { term: { expression: "鳥", reading: "とり" }, generation: 7, trace: [], configKey: "linked:host" },
+    ];
+    const speech = { sourceId: "default-tts", sourceKey: "host-source", expression: "猫", reading: "ねこ" };
+    const before = socket.requests().length;
+    const asking = batching.send("hd_anki_preflight_batch", { requests }, "hachidori-anki");
+    await until(() => socket.requests().length > before);
+    const forwarded = socket.requests().slice(before);
+    socket.receive({ kind: "reply", id: forwarded[0].id, response: {
+      type: "hd_anki_preflight_batch_result", requestId: forwarded[0].message.requestId, ok: true, error: null,
+      replies: [{ state: "addable", canAdd: true, clientSpeech: speech }, { state: "addable", canAdd: true },
+        { state: "error", canAdd: false, error: "The dictionary generation changed." }],
+    } });
+    const answered = await asking;
+    check("a linked browser sends a popup's preflights to a host with batches as one request and keeps each entry",
+      forwarded.length === 1 && forwarded[0].message.type === "hd_anki_preflight_batch"
+        && JSON.stringify(forwarded[0].message.requests) === JSON.stringify(requests)
+        && answered.ok === true && JSON.stringify(answered.replies) === JSON.stringify([
+          { state: "addable", canAdd: true, clientSpeech: speech },
+          { state: "addable", canAdd: true, youtubeLinked: true },
+          { state: "error", canAdd: false, error: "The dictionary generation changed." },
+        ])
+        && JSON.stringify(speechChecks) === JSON.stringify([{ ...requests[0], clientSpeech: speech }]),
+      JSON.stringify({ forwarded, answered, speechChecks }));
+  } finally { batching.dispose(); }
 
   const pending = await fixture();
   try {
