@@ -270,6 +270,16 @@ test("nasal and devoiced morae carry Yomitan's marks", t => {
   assert.ok(devoiced.querySelector(".pronunciation-devoice-indicator"));
 });
 
+test("accents that differ only in nasal or devoiced morae are each shown (#841)", t => {
+  const f = fixture(t);
+  const pattern = "LHLLL ヒゴーホー";
+  const [group] = f.render(result("非合法", "ひごうほう", [pitch("NHK", entry(0, pattern), entry(0, pattern, [2]),
+    entry(0, pattern, [], [1]), entry(0, pattern))]));
+  const accents = [...group.querySelectorAll(".pronunciation")];
+  assert.deepEqual(accents.map(accent => [accent.dataset.nasalMoraPosition, accent.dataset.devoiceMoraPosition]),
+    [[undefined, undefined], ["2", undefined], [undefined, "1"]]);
+});
+
 test("aliases relabel the dictionary tag in place and the names switch hides it live", t => {
   const f = fixture(t);
   const [group] = f.render();
