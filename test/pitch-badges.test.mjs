@@ -171,6 +171,10 @@ test("the pitch text writes ・ at each accent-phrase boundary without counting 
   assert.equal(text(render("千載一遇", "せんざいいちぐう", "LHHH-.LHHH- センザイイチグー")), "センザイ・イチグー");
   // One phrase has no boundary to mark.
   assert.equal(text(render("橋", "はし", "LHL")), "はし");
+  // The headword's reading stays the reading, in the overline style too.
+  f.render(result("半永久的", "はんえいきゅうてき", [pitch("NHK", entry(0, "HL.LHHHHH-"))]),
+    { pitchAccentFuriganaStyle: "overline" });
+  assert.equal(f.popup.querySelector(".gsm-hoshidicts-pitch-reading").textContent, "はんえいきゅうてき");
 });
 
 test("a position followed by kana shows that pronunciation in the pitch list and keeps the reading (#810)", t => {
