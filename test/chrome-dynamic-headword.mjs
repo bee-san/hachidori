@@ -260,8 +260,17 @@ export async function checkDynamicHeadword(browser, { screenshotDirectory } = {}
     await evaluate(() => window.headwordFixture.focus(".gsm-hoshidicts-note-button"));
     assert.ok(await reading("あす"), "the header catches up once focus leaves the custom Anki button");
 
-    // Go to next entry leaves its header just under the pinned one.
-    await evaluate(() => window.headwordFixture.view.focusEntry({ offset: 1 }));
+    // Go to next entry scrolls smoothly (#834) and leaves its header just
+    // under the pinned one.
+    const glide = await evaluate(() => new Promise(done => {
+      const { view } = window.headwordFixture;
+      const start = view.scrollElement.scrollTop;
+      view.scrollElement.addEventListener("scrollend", () => done({ start, moved: view.scrollElement.scrollTop }), { once: true });
+      view.focusEntry({ offset: 1 });
+      // A smooth scroll starts on a later frame; an instant one has already moved.
+      if (view.scrollElement.scrollTop !== start) done({ start, instant: view.scrollElement.scrollTop });
+    }));
+    assert.ok(!("instant" in glide) && glide.moved > glide.start, `navigation did not scroll smoothly: ${JSON.stringify(glide)}`);
     assert.ok(await reading("みょうにち"), "navigation shows its target");
     const slot = await evaluate(() => window.headwordFixture.slotBottom(2));
     assert.ok(Math.abs(slot) < 1, `navigation left its target's header at ${slot}`);

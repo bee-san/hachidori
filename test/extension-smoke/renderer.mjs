@@ -1485,7 +1485,12 @@ function lookupCountsRenderStage({ HDGlossary, HDPopup, document, window, candid
 // jsdom has no layout: entries and cards sit at fixed content offsets and move
 // with the stubbed scroller, which starts 100px down the page and is 200px tall.
 // A later entry's own 20px header opens it; navigation lands just below it.
+// Under reduced motion the stubbed scroll jumps; otherwise, like Chrome, it
+// stays put until the test plays the animation (#834).
 function keybindEntryRenderStage({ HDGlossary, HDPopup, document, window, candidate, result }) {
+  const { matchMedia } = window;
+  let reduceMotion = true;
+  window.matchMedia = query => ({ matches: reduceMotion && query === "(prefers-reduced-motion: reduce)" });
   const popup = document.createElement("div");
   document.body.appendChild(popup);
   const expanded = [];
@@ -1503,7 +1508,12 @@ function keybindEntryRenderStage({ HDGlossary, HDPopup, document, window, candid
   let scrollTop = 0;
   const scrolls = [];
   Object.defineProperty(scroller, "scrollTop", { configurable: true, get: () => scrollTop, set: value => { scrollTop = value; } });
-  scroller.scrollTo = ({ top, behavior }) => { scrolls.push({ top, behavior }); scrollTop = top; };
+  scroller.scrollTo = ({ top, behavior }) => {
+    scrolls.push({ top, behavior });
+    if (behavior === "instant") scrollTop = top;
+  };
+  Object.defineProperties(scroller, { scrollHeight: { configurable: true, value: 880 }, clientHeight: { configurable: true, value: 200 } });
+  const animate = (top, event = "scroll") => { scrollTop = top; scroller.dispatchEvent(new window.Event(event)); };
   const place = (node, offset, height) => Object.defineProperty(node, "getBoundingClientRect", { configurable: true,
     value: () => ({ top: 100 + offset - scrollTop, bottom: 100 + offset + height - scrollTop, height }) });
   scroller.getBoundingClientRect = () => ({ top: 100, bottom: 300 });
@@ -1536,12 +1546,46 @@ function keybindEntryRenderStage({ HDGlossary, HDPopup, document, window, candid
     const reset = view.currentEntryIndex() === 0 && view.focusEntry({ dictionary: 1 }) === false;
     view.renderNotice("No results", candidate);
     const empty = view.focusEntry("last") === false;
-    check("keybind entry navigation expands Show more, clamps, follows clicks and moves instantly between dictionary cards",
+    check("keybind entry navigation expands Show more, clamps, follows clicks and moves instantly under reduced motion",
       initial && expandedToNext && clamped && first && nextDictionary && previousDictionary && clicked && last && reset && empty
         && scrolls.every(scroll => scroll.behavior === "instant"),
       JSON.stringify({ initial, expandedToNext, clamped, first, nextDictionary, previousDictionary, clicked, last, reset, empty,
         expanded, scrolls, current: view.currentEntryIndex() }));
-  } finally { view.destroy(); popup.remove(); }
+
+    // Keys pressed while a smooth scroll runs step on from its destination.
+    reduceMotion = false;
+    view.renderResults([entry("一", ["Alpha", "Beta"]), entry("二", ["Beta"]), entry("三", ["Alpha"])], candidate, { expandAll: true });
+    layout();
+    scrollTop = 0;
+    const smooth = (top, index) => scrolls.at(-1).behavior === "smooth" && scrolls.at(-1).top === top
+      && view.currentEntryIndex() === index;
+    const entryOnce = view.focusEntry({ offset: 1 }) && smooth(320, 1) && scrollTop === 0;
+    animate(160); // The pinned header passes entries without changing the current one.
+    const entryTwice = view.currentEntryIndex() === 1 && view.focusEntry({ offset: 1 }) && smooth(620, 2);
+    animate(620);
+    animate(620, "scrollend");
+    const toFirst = view.focusEntry("first") && smooth(0, 0);
+    animate(0);
+    animate(0, "scrollend");
+    const dictionaryOnce = view.focusEntry({ dictionary: 1 }) && smooth(110, 0);
+    animate(50);
+    const dictionaryTwice = view.focusEntry({ dictionary: 1 }) && smooth(620, 2);
+    animate(620.25); // A settled scroll may round its destination.
+    animate(620.25, "scrollend");
+    const dictionaryBack = view.focusEntry({ dictionary: -1 }) && smooth(320, 1);
+    Object.defineProperty(scroller, "scrollHeight", { configurable: true, value: 700 });
+    const clampedSmooth = view.focusEntry("last") && smooth(500, 2);
+    reduceMotion = true;
+    const reduced = view.focusEntry("first") && scrolls.at(-1).behavior === "instant" && scrollTop === 0;
+    check("keybind entry and dictionary navigation scroll smoothly, and repeated keys step on from the destination",
+      entryOnce && entryTwice && toFirst && dictionaryOnce && dictionaryTwice && dictionaryBack && clampedSmooth && reduced,
+      JSON.stringify({ entryOnce, entryTwice, toFirst, dictionaryOnce, dictionaryTwice, dictionaryBack, clampedSmooth, reduced,
+        scrolls: scrolls.slice(-9), current: view.currentEntryIndex() }));
+  } finally {
+    view.destroy();
+    popup.remove();
+    window.matchMedia = matchMedia;
+  }
 }
 
 // Issue #488: the pinned header shows the result being read. Three 明日 results
@@ -1569,7 +1613,11 @@ async function dynamicHeadwordRenderStage({ HDGlossary, HDPopup, document, windo
   const scroller = view.scrollElement;
   let scrollTop = 0;
   Object.defineProperty(scroller, "scrollTop", { configurable: true, get: () => scrollTop, set: value => { scrollTop = value; } });
-  scroller.scrollTo = ({ top }) => { scrollTop = top; };
+  // A navigation scroll arrives at once, as a finished smooth scroll would.
+  scroller.scrollTo = ({ top }) => { scrollTop = top; scroller.dispatchEvent(new window.Event("scrollend")); };
+  const scrollHeight = value => Object.defineProperty(scroller, "scrollHeight", { configurable: true, value });
+  scrollHeight(880);
+  Object.defineProperty(scroller, "clientHeight", { configurable: true, value: 200 });
   scroller.getBoundingClientRect = () => ({ top: 100, bottom: 300, height: 200 });
   const place = (node, offset, height) => Object.defineProperty(node, "getBoundingClientRect", { configurable: true,
     value: () => ({ top: 100 + offset - scrollTop, bottom: 100 + offset + height - scrollTop, height }) });
@@ -1647,7 +1695,7 @@ async function dynamicHeadwordRenderStage({ HDGlossary, HDPopup, document, windo
     view.focusEntry({ offset: 1 });
     const navigated = scrollTop === 320 && visibleReading() === "あす" && view.currentEntryIndex() === 1
       && next.miningActions[1].customActions === header().querySelector(":scope > .gsm-hoshidicts-entry-actions");
-    scroller.scrollTo = ({ top }) => { scrollTop = Math.min(top, 400); };
+    scrollHeight(600);
     view.focusEntry("last");
     const unreachable = scrollTop === 400 && visibleReading() === "あす" && view.currentEntryIndex() === 2;
     scrollTo(0);
