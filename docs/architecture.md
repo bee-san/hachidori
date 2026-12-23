@@ -4387,7 +4387,10 @@ More custom buttons: action and script buttons, icons and Anki buttons' marker
 substitutions in settings writes, and a `buttonId` beside the Template in
 mining requests. A client without it that has v2 saves its custom buttons
 without removing the host's action and script buttons or the icons and
-substitutions of the buttons it keeps.
+substitutions of the buttons it keeps. A host advertising
+`linked-preflight-batch-v1` answers a linked popup's `hd_anki_preflight_batch`
+as one batch, so a linked popup asks AnkiConnect no more than a local one; a
+reading browser sends an older host one `hd_anki_preflight` per result.
 
 `extension/sharing-host.js` owns the host socket, retries with the capture
 host's backoff while the worker lives, and keeps a one-minute

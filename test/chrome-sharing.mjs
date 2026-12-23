@@ -90,7 +90,7 @@ const CHECKS = [
   "the second browser's startup page offers the shared Hachidori, and one click links it and completes setup",
   "an options edit made on the linked browser is committed by the host and pushed back",
   "a personal dictionary save made on the linked browser lands in the host's source and answers lookups",
-  "the linked browser discovers and mines through the host with its page address, forwards a popup batch as single preflights, stale results fail, and local Anki stays unused",
+  "the linked browser discovers and mines through the host with its page address, forwards a popup batch as one host batch, stale results fail, and local Anki stays unused",
   "closing the host fails linked lookups, and relaunching it reconnects the linked browser by itself",
   "unlinking restores the linked browser's own empty state",
   "sharing with other computers lets the second browser link through this computer's network address, and turning it off disconnects it",
@@ -998,7 +998,7 @@ try {
     anki: { url: clientAnki.url, apiKey: "client-secret" },
   };
   const preflight = await message(startup, "hachidori-anki", "hd_anki_preflight", { request });
-  // A popup batch reaches the host as single preflights, one per result.
+  // A popup batch reaches the host as one batch: one add check for every result (#839).
   const batchStart = hostAnki.state.calls.length;
   const batch = await message(startup, "hachidori-anki", "hd_anki_preflight_batch", { requests: [request, request] });
   const batchChecks = hostAnki.state.calls.slice(batchStart).filter(call => call.action === "canAddNotesWithErrorDetail");
@@ -1063,7 +1063,7 @@ try {
       && preflight?.ok === true && preflight.state === "addable" && preflight.canAdd === true && preflight.screenshot === true
       && batch?.ok === true && batch.replies?.length === 2
       && batch.replies.every(reply => reply.state === "addable" && reply.canAdd === true && reply.screenshot === true)
-      && batchChecks.length === 2 && batchChecks.every(call => call.params.notes.length === 1)
+      && batchChecks.length === 1 && batchChecks[0].params.notes.length === 2
       && captured?.ok === true && /^hachidori-screenshot-[0-9a-f-]{36}\.jpg$/u.test(captured.filename ?? "")
       && submitted?.ok === true && submitted.state === "added" && Number.isInteger(submitted.noteId)
       && note?.fields?.Front === request.term.expression
