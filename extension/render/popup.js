@@ -3249,7 +3249,7 @@
         // pronunciation group. Frequency tags take none of their place (#607).
         for (const group of result.term.pitches) {
           const pitches = group.pitches.filter((pitch) => {
-            const key = JSON.stringify([group.dictionary, pitch.position, pitch.pattern]);
+            const key = JSON.stringify([group.dictionary, pitch.position, pitch.pattern, pitch.nasal, pitch.devoice]);
             if (seen.has(key)) return false;
             seen.add(key);
             return true;
