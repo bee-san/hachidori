@@ -1904,8 +1904,10 @@ html[data-hoshidicts-theme="girlypop"],
 .gsm-hoshidicts-popup [data-pitch-category="kifuku"] { --hoshidicts-pitch-category: var(--hoshidicts-pitch-kifuku); }
 
 /* Show pitch accent colours: each badge's overline, downstep hook and graph
-   take its own pitch's group. */
-:host([data-hoshidicts-pitch-colors]) .pronunciation[data-pitch-category] {
+   take its own pitch's group, or each accent phrase's where they differ
+   (#830). */
+:host([data-hoshidicts-pitch-colors]) .pronunciation[data-pitch-category],
+:host([data-hoshidicts-pitch-colors]) .pronunciation [data-pitch-category] {
   --pronunciation-annotation-color: var(--hoshidicts-pitch-category);
 }
 
@@ -1913,15 +1915,21 @@ html[data-hoshidicts-theme="girlypop"],
    line and hook) take the group of the pitch its reading shows. The reading
    kana keep their muted colour, not the group colours, which are chosen for
    3:1: text that size would need 4.5:1. Blur hides that pitch with the
-   reading, so the colour waits too. */
-:host([data-hoshidicts-pitch-colors]) .gsm-hoshidicts-popup:not([data-definition-blur-state]) .gsm-hoshidicts-expression[data-pitch-category] {
+   reading, so the colour waits too. Where accent phrases differ, each part of
+   the headword and each mora has its phrase's group instead (#830). */
+:host([data-hoshidicts-pitch-colors]) .gsm-hoshidicts-popup:not([data-definition-blur-state]) .gsm-hoshidicts-expression[data-pitch-category],
+:host([data-hoshidicts-pitch-colors]) .gsm-hoshidicts-popup:not([data-definition-blur-state]) .gsm-hoshidicts-expression [data-pitch-category] {
   --hoshidicts-pitch: var(--hoshidicts-pitch-category);
   --pronunciation-annotation-color: var(--hoshidicts-pitch-category);
   color: var(--hoshidicts-pitch-category);
 }
 
+:host([data-hoshidicts-pitch-colors]) .gsm-hoshidicts-popup:not([data-definition-blur-state]) .gsm-hoshidicts-pitch-reading > [data-pitch-category] {
+  color: inherit;
+}
+
 /* Focus only recolours a kanji to the accent, which can be close to its group. */
-:host([data-hoshidicts-pitch-colors]) .gsm-hoshidicts-expression[data-pitch-category] .gsm-hoshidicts-kanji-link:focus-visible {
+:host([data-hoshidicts-pitch-colors]) [data-pitch-category] .gsm-hoshidicts-kanji-link:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 1px;
 }
@@ -1934,6 +1942,10 @@ html[data-hoshidicts-theme="girlypop"],
 @media (forced-colors: active) {
   .gsm-hoshidicts-popup [data-pitch-category] {
     --hoshidicts-pitch-category: var(--text-color);
+  }
+
+  .gsm-hoshidicts-pitch-contour > [data-pitch-category] {
+    --hoshidicts-pitch-category: CanvasText;
   }
 
   .gsm-hoshidicts-pitch-contour {

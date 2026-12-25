@@ -307,6 +307,9 @@ test("{pitch-accent-categories} gives no group to a pattern of more than one acc
   const term = { ...request().term, expression: "二十四時間", reading: "にじゅうよじかん", rules: "",
     pitches: [{ dictionary: "Pitch", transcriptions: [], pitches: [pitch(0, "HLLLHLL"), pitch(2, "")] }] };
   assert.equal(await render(request({ term }), "{pitch-accent-categories}"), "nakadaka");
+  // A pattern that marks its phrases has the group they share, or none (#830).
+  term.pitches[0].pitches = [pitch(0, "HLL.LHLL"), pitch(0, "HLL.HLLL")];
+  assert.equal(await render(request({ term }), "{pitch-accent-categories}"), "atamadaka");
 });
 
 test("the screenshot marker references only a stored picture and escapes its filename", async () => {
