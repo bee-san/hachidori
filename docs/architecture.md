@@ -1670,7 +1670,15 @@ The rule is by mora: an い or イ straight after an え-row mora (え け げ �
 ー, unless it is the first mora of an accent phrase, which belongs to another
 word. No other word boundary is known to it, so 毛糸 けいと reads けーと too. It changes the popup's pitch
 text alone, not the headword's reading, labels or Anki fields. `reading [n]` stays in
-every accent's tooltip and accessibility label. **Show pitch on the reading**
+every accent's tooltip and accessibility label. Design's **Hide repeated
+pitch accents** (`deduplicatePitchAccents`, on by default) shows an accent once,
+under the first pitch dictionary in order that gives it: accents are equal when
+their kana and downstep are, so NHK's `0` and another dictionary's `LHH` for
+the same reading are one. Accents of one dictionary that differ in their nasal
+or devoiced morae are all shown (#841). A dictionary left with no accent of its
+own has no pronunciation group. Off, only a dictionary's repeat of its own accent is
+dropped. It changes the popup's pitch list alone, not the headword's pitch or
+Anki fields. **Show pitch on the reading**
 draws the headword's pitch on its reading, not in its furigana (#606), which
 stays what it is with the pitch off: the reading follows the headword where
 Yomitan's *Term furigana and reading* display puts it (`.headword-reading-outer`

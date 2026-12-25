@@ -28,7 +28,7 @@
     "compactFrequencyNumbers",
     "showPitchAccentFurigana", "pitchAccentFuriganaDictionary", "pitchAccentFuriganaStyle", "showPitchAccentBadge",
     "showPitchAccentDictionaryNames", "showPitchAccentText", "showPitchAccentPosition", "showPitchAccentGraph", "pitchAccentLongEi",
-    "hidePopupGrammarTags"];
+    "deduplicatePitchAccents", "hidePopupGrammarTags"];
 
   // Start at the leading visible card, not the largest visible definition.
   // A retained target keeps short cards navigable when scrolling is clamped.
@@ -3209,6 +3209,7 @@
         showPitchAccentPosition = true,
         showPitchAccentGraph = false,
         pitchAccentLongEi = false,
+        deduplicatePitchAccents = false,
         imageContext,
         isCurrent,
         onLayoutChange,
@@ -3258,12 +3259,25 @@
         const groups = documentRef.createElement("ol");
         groups.className = "pronunciation-group-list";
         const seen = new Set();
+        const firstDictionaries = new Map();
         // Every accent of every pitch dictionary, in the first entry and each
         // later one alike, as Yomitan's createTermEntry appends every
         // pronunciation group. Frequency tags take none of their place (#607).
+        // Hide repeated pitch accents compares dictionaries by kana and downstep
+        // alone, so a later one's [0] or LHH repeats an earlier [0], and a
+        // dictionary left with none has no group. One dictionary's accents that
+        // differ in their nasal or devoiced morae all stay (#841).
         for (const group of result.term.pitches) {
           const pitches = group.pitches.filter((pitch) => {
-            const key = JSON.stringify([group.dictionary, pitch.position, pitch.pattern, pitch.nasal, pitch.devoice]);
+            let accent = [pitch.position, pitch.pattern];
+            if (context.deduplicatePitchAccents === true) {
+              accent = [globalThis.HDGlossary.pitchAccentKana(reading, pitch),
+                globalThis.HDGlossary.pitchAccentDownstep(pitch)];
+              const shared = JSON.stringify(accent);
+              if (!firstDictionaries.has(shared)) firstDictionaries.set(shared, group.dictionary);
+              if (firstDictionaries.get(shared) !== group.dictionary) return false;
+            }
+            const key = JSON.stringify([group.dictionary, ...accent, pitch.nasal, pitch.devoice]);
             if (seen.has(key)) return false;
             seen.add(key);
             return true;
@@ -3309,7 +3323,8 @@
       } else appendTranscriptions(ipaRow);
       const context = { dictionaryPresentation, averageFrequency, showFrequencyTagsWithAverage,
         showFrequencyDictionaryNames, compactFrequencyNumbers, showPitchAccentBadge: includePitch, showPitchAccentDictionaryNames,
-        showPitchAccentText, showPitchAccentPosition, showPitchAccentGraph, pitchAccentLongEi };
+        showPitchAccentText, showPitchAccentPosition, showPitchAccentGraph, pitchAccentLongEi,
+        deduplicatePitchAccents };
       updateFrequency(context);
       updatePitch(context);
       entry.append(frequencyRow, pitchRow, ipaRow);
@@ -3868,6 +3883,7 @@
             showPitchAccentPosition: renderContext.showPitchAccentPosition !== false,
             showPitchAccentGraph: renderContext.showPitchAccentGraph === true,
             pitchAccentLongEi: renderContext.pitchAccentLongEi === true,
+            deduplicatePitchAccents: renderContext.deduplicatePitchAccents === true,
             language,
           }
         );
@@ -4123,7 +4139,8 @@
             .some(key => imageContext[key] !== appliedMetadata[key]) || nextModes !== appliedFrequencyModes;
           const grammarChanged = imageContext.hidePopupGrammarTags !== appliedMetadata.hidePopupGrammarTags;
           const pitchChanged = ["showPitchAccentBadge", "showPitchAccentDictionaryNames", "showPitchAccentText",
-            "showPitchAccentPosition", "showPitchAccentGraph", "pitchAccentLongEi"].some(key => imageContext[key] !== appliedMetadata[key]);
+            "showPitchAccentPosition", "showPitchAccentGraph", "pitchAccentLongEi", "deduplicatePitchAccents"]
+            .some(key => imageContext[key] !== appliedMetadata[key]);
           let changed = false;
           let deferred = false;
           if (labelsChanged) changed = updateMetadataLabels(primaryMetadataCapsule, results[0]);
