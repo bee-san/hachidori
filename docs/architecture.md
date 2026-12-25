@@ -2874,6 +2874,10 @@ as before. It is not offered as a sorting or blur frequency dictionary. The
 switch never changes the clicked-kanji choice: the row says when no click would
 open the package and links to Design.
 
+![Only show for clicked kanji in a dictionary's Details](assets/kanji-click-only-setting.png)
+
+![食 scanned without the switch, scanned with it, and clicked with it](assets/kanji-click-only-popup.png)
+
 Back stores the exact term request and its current tab, expanded-results flag,
 scroll position and disclosure states as data, not detached DOM or renderer
 closures. The renderer-owned capture accessor follows local tab changes and is
