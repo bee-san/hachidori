@@ -25,6 +25,15 @@ test("short dictionaries at the scroll limit advance and reverse without getting
   assert.equal(find([entry], 0, 1, { ...cursor(d), scrollTop: 20 })?.target, b, "manual scrolling retires the cursor");
 });
 
+test("a smooth scroll keeps the cursor on its way to the destination and after settling nearby", () => {
+  const a = card("A", -100, 30), b = card("B", 30, 50), c = card("C", 50, 70);
+  const entry = [a, b, c];
+  const cursor = { entry, target: b, scrollTop: 40 };
+  const heading = popup.findDifferentDictionary([entry], 0, 1, scroll, item => item, item => item.dictionary, cursor, 40);
+  assert.equal(heading?.target, c, "mid-animation the destination stands in for the scroll position");
+  assert.equal(find([entry], 0, 1, { ...cursor, scrollTop: 0.4 })?.target, c, "a settled scroll may round its destination");
+});
+
 test("scrolling away from the clicked entry still finds the visible dictionary", () => {
   const a = card("A", -150, -50), b = card("B", -50, 50), c = card("C", 50, 150);
   assert.equal(find([[a], [b, c]], 0, 1)?.target, c);

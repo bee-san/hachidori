@@ -1646,7 +1646,10 @@ not drop after its last mora, so 月雪花 is `LH.LH.LH`, いの一番 `HL.LHLL`
 Shinmeikai do (`[2]-[2]-[2]`, `[1]-[2]`, `[0]-[0]`); a phrase boundary draws
 no downstep hook unless its phrase drops, the graph starts a new line at each
 phrase, and the first mora of each later phrase carries
-`data-accent-phrase-start`. A pattern with neither mark reads as before, and a
+`data-accent-phrase-start`. The pitch text writes `・` before that mora, as
+NHK does (はん・えいきゅうてき, #840), in a
+`span.pronunciation-accent-phrase-separator` that is not a mora; the headword's
+reading, labels and Anki fields keep the plain reading. A pattern with neither mark reads as before, and a
 pattern of more than one phrase has no group. A string position may also end
 in the word's actual pronunciation (#810): kana after a space, following
 either a pattern or a downstep number, so 症候群 しょうこうぐん is
@@ -1671,8 +1674,9 @@ every accent's tooltip and accessibility label. Design's **Hide repeated
 pitch accents** (`deduplicatePitchAccents`, on by default) shows an accent once,
 under the first pitch dictionary in order that gives it: accents are equal when
 their kana and downstep are, so NHK's `0` and another dictionary's `LHH` for
-the same reading are one. A dictionary left with no accent of its own has no
-pronunciation group. Off, only a dictionary's repeat of its own accent is
+the same reading are one. Accents of one dictionary that differ in their nasal
+or devoiced morae are all shown (#841). A dictionary left with no accent of its
+own has no pronunciation group. Off, only a dictionary's repeat of its own accent is
 dropped. It changes the popup's pitch list alone, not the headword's pitch or
 Anki fields. **Show pitch on the reading**
 draws the headword's pitch on its reading, not in its furigana (#606), which
@@ -4391,7 +4395,10 @@ More custom buttons: action and script buttons, icons and Anki buttons' marker
 substitutions in settings writes, and a `buttonId` beside the Template in
 mining requests. A client without it that has v2 saves its custom buttons
 without removing the host's action and script buttons or the icons and
-substitutions of the buttons it keeps.
+substitutions of the buttons it keeps. A host advertising
+`linked-preflight-batch-v1` answers a linked popup's `hd_anki_preflight_batch`
+as one batch, so a linked popup asks AnkiConnect no more than a local one; a
+reading browser sends an older host one `hd_anki_preflight` per result.
 
 `extension/sharing-host.js` owns the host socket, retries with the capture
 host's backoff while the worker lives, and keeps a one-minute

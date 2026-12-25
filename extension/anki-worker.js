@@ -511,6 +511,15 @@ export function createAnkiWorkerService({
     }
   }
 
+  async function preflightManyClient(requests) {
+    for (const request of requests) linkedClientPreflights.add(request);
+    try {
+      return await mining.preflightMany(requests);
+    } finally {
+      for (const request of requests) linkedClientPreflights.delete(request);
+    }
+  }
+
   async function resolveClientSpeech(request, recordSpeech) {
     const plan = request?.clientSpeech;
     if (!plan || typeof plan !== "object" || Array.isArray(plan)
@@ -582,7 +591,7 @@ export function createAnkiWorkerService({
     return { settled: true };
   }
 
-  return { ...mining, preflightClient, preflightClientSpeech, submit: submitRequest, submitClient,
+  return { ...mining, preflightClient, preflightManyClient, preflightClientSpeech, submit: submitRequest, submitClient,
     clientMedia, settleClientMedia,
     screenshot, discardScreenshot, sentenceAudio, gifImage, async maturity(request) {
     try {

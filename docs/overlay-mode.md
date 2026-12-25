@@ -119,7 +119,7 @@ the preferences for its own reading surface:
 | Activation and scanning | Lookups on/off, Japanese-only scanning, lookup mode, activation key, child popup trigger, hover scan and definition hover delays, grace period to reach the popup, and hide popup on cursor exit with its delay |
 | Personal dictionary | Use the personal dictionary; show a popup when a selection has no definition |
 | Source highlight | Highlight the word on the page |
-| Popup layout | Width, height, columns, headword and toolbar position, and nesting depth |
+| Popup layout | Width, height, scale, columns, headword and toolbar position, and nesting depth |
 
 These edits work while the host is disconnected and persist through host
 updates, worker/browser restarts and Unlink. Other settings, including the
