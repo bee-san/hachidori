@@ -16,13 +16,13 @@ const golden = JSON.parse(read("test/data/profiles-golden.json"));
 const LANGUAGES = JSON.parse(read("test/data/profile-languages.json"));
 
 const plain = value => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
-// These shared media settings and Show えい as a long vowel were added after
+// These shared media settings and Hide repeated pitch accents were added after
 // the pre-profile recording.
 // Keep its original values and hashes authoritative for every older key.
 function beforeVideoFormats(value) {
   const options = Object.fromEntries(Object.entries(plain(value))
     .filter(([key]) => !["videoAudioFormat", "videoAudioBitrate", "videoImageFormat", "videoImageQuality",
-      "pitchAccentLongEi", "deduplicatePitchAccents"].includes(key)));
+      "deduplicatePitchAccents"].includes(key)));
   delete options.experimental?.avifScreenshots;
   return options;
 }

@@ -144,7 +144,6 @@ const METADATA_FIELDS = [
   { key: "showPitchAccentText", id: "opt-pitch-text" },
   { key: "showPitchAccentPosition", id: "opt-pitch-position" },
   { key: "showPitchAccentGraph", id: "opt-pitch-graph" },
-  { key: "pitchAccentLongEi", id: "opt-pitch-long-ei" },
   { key: "deduplicatePitchAccents", id: "opt-pitch-dedupe" },
   { key: "hidePopupGrammarTags", id: "opt-grammar-tags", inverted: true },
 ];

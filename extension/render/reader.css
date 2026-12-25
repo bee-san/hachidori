@@ -2828,6 +2828,21 @@ html[data-hoshidicts-theme="girlypop"],
   transform: translate(-50%, -50%);
 }
 
+/* Hachidori: a long vowel that is optional (#828) has a small triangle under
+   its ー, as 日本国語大辞典 marks センセイ. */
+.pronunciation-optional-long-indicator::before {
+  content: "△";
+  position: absolute;
+  left: 50%;
+  bottom: -0.2em;
+  color: var(--danger-color);
+  font-size: 0.65em;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
 .pronunciation-nasal-indicator {
   display: block;
   position: absolute;
