@@ -142,7 +142,7 @@ async function writeDictionary(writer, { title, summary: { tags = [], ...summary
         $types: { content: "arraybuffer" } }]);
     }
   }
-  for (const part of rows()) {
+  for await (const part of rows()) {
     for (const [type, [table, value]] of ROW_VALUES.entries()) {
       const values = part.filter(row => row[0] === type).map(row => ({ ...value(row), dictionary: title }));
       if (table === "terms") for (const term of values) term.glossary = databaseGlossary(term.glossary, sizes);
@@ -153,7 +153,7 @@ async function writeDictionary(writer, { title, summary: { tags = [], ...summary
 
 // Writes the file through `write(text)`. Each dictionary is { title, summary:
 // its index.json, media: { size, read(offset, length) } or null, mediaType(path),
-// rows(): its hdw_rows_next replies }.
+// rows(): its hdw_rows_next replies, one after the other }.
 export async function writeYomitanCollection(dictionaries, write) {
   const writer = new CollectionWriter(write);
   await writer.open(rowCounts(dictionaries.map(({ summary }) => summary)));

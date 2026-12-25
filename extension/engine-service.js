@@ -115,8 +115,10 @@ const MEDIA_TYPES = {
 // they need no turn in the queue either.
 // Segmentation is unqueued too: its handler serialises one engine turn per
 // chunk itself (hd_segment) and lets pending messages in between chunks, so a
-// hover's lookup runs between a page's chunks.
-const UNQUEUED = new Set(["hd_status", "hd_memory", "hd_debug_log", "hd_backup_release", "hd_import", "hd_segment", "hd_api_dictionary_read", "hd_api_dictionary_close"]);
+// hover's lookup runs between a page's chunks. A collection export does the same
+// for each piece of a dictionary it reads.
+const UNQUEUED = new Set(["hd_status", "hd_memory", "hd_debug_log", "hd_backup_release", "hd_import", "hd_segment", "hd_api_dictionary_read", "hd_api_dictionary_close",
+  "hd_collection_export"]);
 
 // A storage read-modify-write spans two messages, so another context can write
 // in between; the worker refuses the write when that happens and the change is
@@ -1192,7 +1194,7 @@ function loadProfileCode() {
 // pack's personal package can be removed) and the backups (backup-state.js
 // reads the registry).
 const PROFILE_CODE_TYPES = new Set(["hd_profile_add", "hd_profile_remove", "hd_import", "hd_remove",
-  "hd_backup_export", "hd_backup_prepare", "hd_backup_auto_prepare", "hd_backup_restore", "hd_api_dictionary_open"]);
+  "hd_backup_export", "hd_backup_prepare", "hd_backup_auto_prepare", "hd_backup_restore", "hd_api_dictionary_open", "hd_collection_export"]);
 
 function readsProfileCode(type, message) {
   return PROFILE_CODE_TYPES.has(type) || message.profileId !== undefined || message.language !== undefined;
@@ -3866,13 +3868,20 @@ function collectBackupFiles(root, prefix, assertPath, output) {
   }
 }
 
-// A package's rows in pieces, so that lookups can run between them.
-function* packageRows(path) {
-  if (engine.ccall("hdw_rows_open", "number", ["string"], [path]) !== 1) throw new Error(lastError());
+// A package's rows in pieces, each read in an engine turn of its own so that
+// lookups run between them.
+async function* packageRows(path) {
+  await serialise(() => {
+    if (engine.ccall("hdw_rows_open", "number", ["string"], [path]) !== 1) throw new Error(lastError());
+  });
   try {
     while (true) {
-      const rows = parseJson(engine.ccall("hdw_rows_next", "string", ["number"], [COLLECTION_ROW_BYTES]), "hdw_rows_next");
-      throwIfEngineFailed("hdw_rows_next");
+      await yieldToMessages();
+      const rows = await serialise(() => { // NOSONAR: the rows are read in order
+        const json = engine.ccall("hdw_rows_next", "string", ["number"], [COLLECTION_ROW_BYTES]);
+        throwIfEngineFailed("hdw_rows_next");
+        return parseJson(json, "hdw_rows_next");
+      });
       if (rows.length === 0) return;
       yield rows;
     }
@@ -4144,10 +4153,13 @@ function ownedExport({ name, file }) {
 }
 
 const HANDLERS = {
-  // `format: "yomitan"` asks for a Yomitan dictionary collection in place of a backup.
-  async hd_backup_export(message) {
+  async hd_collection_export() {
+    await serialise(ensureLoaded);
+    return ownedExport(await exportYomitanCollection());
+  },
+
+  async hd_backup_export() {
     await ensureLoaded();
-    if (message.format === "yomitan") return ownedExport(await exportYomitanCollection());
     const [{ createBackupArchive, assertBackupPath }, { assertBackupProfiles, assertBackupSnapshot }] = await Promise.all([
       import("./backup-archive.js"), import("./backup-state.js"),
     ]);

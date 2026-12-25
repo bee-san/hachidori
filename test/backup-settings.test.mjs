@@ -257,6 +257,22 @@ test("backup export remains available without Chrome downloads while preserving 
   assert.equal(f.el("backup-preview").hidden, false);
 });
 
+test("Export collection saves a Yomitan dictionary collection", async t => {
+  const f = fixture(t, { chromeDownloads: false });
+  const clicked = [];
+  f.window.fetch = async () => ({ ok: true, blob: async () => new Blob(["{}"]) });
+  f.window.HTMLAnchorElement.prototype.click = function () { clicked.push(this.download); };
+  f.el("collection-export").click();
+  assert.equal(f.el("collection-export").disabled, true);
+  await tick();
+  assert.equal(f.sent[0].type, "hd_collection_export");
+  f.sent[0].resolve({ ok: true, blobUrl: "blob:engine-collection" });
+  await tick();
+  f.sent[1].resolve({ ok: true });
+  await tick();
+  assert.match(clicked[0], /^yomitan-dictionaries-\d{4}-\d{2}-\d{2}\.json$/u);
+});
+
 test("settings export and import round-trip the saved settings without any backup request", async t => {
   const f = fixture(t);
   let saved;

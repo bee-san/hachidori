@@ -134,6 +134,8 @@ stores it as `rank-based` when its values are ranks (#684).
   17.2), `backup-automatic.js` the two-record daily
   retention, cadence and age rules, `backup-downloads.js` the pending downloads,
   and `backup-settings.js` the manual and automatic restore controls.
+  `yomitan-collection.js` and `yomitan-collection-export.js` read and write
+  [Yomitan's dictionary collection file](../docs/yomitan-collection.md).
   `japanese-view.js` builds the Japanese view of records with profiles
   (17.1), which backups, older linked browsers and the relay's dictionary
   download read; `language-names.js` names languages in their messages, also

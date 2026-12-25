@@ -53,7 +53,8 @@ const MUTATION_TYPES = new Set([
   "hd_profile_add",
   "hd_profile_remove",
 ]);
-const STAGED_MUTATION_TYPES = new Set(["hd_custom_append"]);
+// An export changes nothing, but no other change may remove what it reads.
+const STAGED_MUTATION_TYPES = new Set(["hd_custom_append", "hd_collection_export"]);
 const POLL_TYPES = new Set(["hd_status", "hd_memory"]);
 // Reads answer from the committed dictionaries, so they run beside an import's
 // download and a staged mutation. A mutation that holds the engine refuses them
@@ -161,6 +162,7 @@ function trackHeldState(message, response) {
       held.delete(`backup:${message.token}`);
       break;
     case "hd_backup_export":
+    case "hd_collection_export":
       if (ok) held.add(`export:${response.blobUrl}`);
       break;
     case "hd_backup_release":

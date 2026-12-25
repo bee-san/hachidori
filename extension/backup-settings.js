@@ -1,7 +1,7 @@
 // Explicit complete backup/restore controls; the engine owns preparation tokens.
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { formatAutomaticBackupAge } from "./backup-automatic.js";
-import { exportFileName } from "./backup-downloads.js";
+import { exportedFile } from "./backup-downloads.js";
 import { downloadBlob } from "./blob-download.js";
 
 // A settings-only file (#793): the saved settings Settings edits, without
@@ -226,12 +226,12 @@ export function createBackupSettingsController({
     showPrepared(reply, label);
   }
 
-  // `format: "yomitan"` saves a Yomitan dictionary collection (#833), else a backup.
   function exportFile(message, format) {
     void run(message, async () => {
       if (!download) {
         await releaseExport();
-        const exported = await send("hd_backup_export", { format });
+        const { type, filename } = exportedFile(format);
+        const exported = await send(type);
         if (!exported.ok) throw new Error(exported.error || "Could not create the backup.");
         exportedUrl = exported.blobUrl;
         let blob;
@@ -240,7 +240,7 @@ export function createBackupSettingsController({
         if (!response.ok) throw new Error("Could not read the backup archive.");
         blob = await response.blob();
         await releaseExport();
-        downloadBlob(document, blob, exportFileName(format));
+        downloadBlob(document, blob, filename);
         status("Save requested. Choose where to save the file in your app’s save dialog.", "ready", true);
         return;
       }
