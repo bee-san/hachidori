@@ -86,7 +86,7 @@ test("the five groups stay apart in each colour scheme, focus shows and forced c
       }
     }
   }
-  const focus = /:host\(\[data-hoshidicts-pitch-colors\]\) \.gsm-hoshidicts-expression\[data-pitch-category\] \.gsm-hoshidicts-kanji-link:focus-visible \{([^}]*)\}/u
+  const focus = /:host\(\[data-hoshidicts-pitch-colors\]\) \[data-pitch-category\] \.gsm-hoshidicts-kanji-link:focus-visible \{([^}]*)\}/u
     .exec(css)?.[1] ?? "";
   assert.match(focus, /outline: 2px solid currentColor;/u);
   // Forced colours do not repaint SVG strokes, so each group falls back to the

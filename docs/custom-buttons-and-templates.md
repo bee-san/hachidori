@@ -103,6 +103,59 @@ Design → Custom CSS, for example
 `.gsm-hoshidicts-mine-button { display: none; }` beside a custom button that
 mines with the same Template.
 
+## Choose the definition to export
+
+Map a field to `{glossary-selection}` to send one dictionary's definition to
+Anki (#681). In the popup, select some text in the definition you want and
+press Add: the field gets that dictionary's whole definition, with the text you
+selected in bold. Selecting a dictionary's name chooses its definition without
+making anything bold. With nothing selected in a definition, the field gets
+the first available definition, as `{glossary-first}` does.
+
+There is nothing to switch on and no extra button in the popup. The selection
+is read when Add is pressed, by the built-in Anki button, a custom Anki button
+or the Add keybind, exactly as `{popup-selection-text}` reads it, and nothing
+is remembered afterwards. Without a pointer, open the dictionary's tab in
+Default, or use the dictionary's own Add in JL, Bee and Crystal: both mine only
+that dictionary, so the field gets its definition. `{glossary}`,
+`{glossary-first}` and `{popup-selection-text}` are unchanged.
+
+The passage is found by its text rather than copied from the popup: Hachidori
+sends the selected characters and how many times they occur earlier in that
+dictionary's definition, and the Anki exporter makes the same occurrence bold
+in the field it renders itself. A repeated word is therefore bold where you
+selected it, across line breaks and formatting. If a theme's plain-text layout
+adds characters the Anki field does not have, such as list numbers, and the
+selection includes them, the definition is exported without bold.
+
+### Monolingual and bilingual fields
+
+To keep one field monolingual and another bilingual whichever dictionary has
+the word, put your dictionaries into two
+dictionary groups under **Dictionaries → Groups**, choose
+them under **Settings → Anki → Definition fields**, and map fields to
+`{monolingual-definition}` and `{bilingual-definition}`.
+
+Each field gets the definition you selected text in when its dictionary is in
+that field's group. Otherwise it gets the first dictionary in the group, in the
+group's own order, that has the word. A group that is not chosen, was removed
+or has no dictionary with the word gives an empty field. So with MainDefinition
+mapped to `{glossary-selection}`, selecting a monolingual definition changes
+MainDefinition and the monolingual field, and the bilingual field keeps its
+group's first definition.
+
+The two choices are settings of the language profile (`ankiMonolingualGroup`
+and `ankiBilingualGroup`, each a group ID or empty) and apply to all of its
+Templates. They travel through backups and linked browsers like any other
+setting; a linked browser mines with the host's groups. The groups'
+dictionaries are part of the checked Anki configuration only for a Template or
+button that uses these markers, so regrouping dictionaries between a check and
+Add refuses that Add, and never invalidates lookups.
+
+`node test/chrome-glossary-selection.mjs` selects a repeated passage with a
+real pointer in Default, JL, Bee, Nazeka and Crystal, mines through a fake
+AnkiConnect, and saves the Definition fields pickers through Settings.
+
 ## Japanese pitch accent graphs
 
 Import a Japanese pitch-accent dictionary under **Settings → Dictionaries**,

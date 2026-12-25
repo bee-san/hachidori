@@ -129,7 +129,7 @@ export function summariseStorage(items) {
 // appear here automatically. The raw stored values stay in storage.local.
 function configuration(items) {
   const { profiles, projectOptions, normaliseLanguageSelection, activeProfileId, LANGUAGE_SELECTION_KEY,
-    EXPERIMENTAL_FEATURES, BUTTON_ACTIONS, packSettingValue, popupRenderer } = globalThis.HDReaderOptions;
+    EXPERIMENTAL_FEATURES, BUTTON_ACTIONS, packSettingValue, popupRenderer, projectDictionaryState } = globalThis.HDReaderOptions;
   const stored = items.options;
   const languageSelection = normaliseLanguageSelection(items[LANGUAGE_SELECTION_KEY]);
   const registry = globalThis.HDLanguages;
@@ -146,10 +146,22 @@ function configuration(items) {
     profiles: profiles(stored).map(profile => {
       const pack = registry.get(profile.language);
       const effectiveOptions = projectOptions(stored, profile.id);
+      // Anki → Definition fields: whether each chosen group still exists and
+      // how many enabled dictionaries {monolingual-definition} and
+      // {bilingual-definition} can choose from.
+      const dictionaryView = projectDictionaryState(items.dictionaryState, profile.id);
+      const enabled = new Set((dictionaryView?.dictionaries ?? []).filter(item => item.enabled !== false).map(item => item.id));
+      const definitionGroup = id => {
+        const group = (dictionaryView?.groups ?? []).find(candidate => candidate.id === id);
+        return { id, available: group !== undefined,
+          enabledDictionaries: group?.dictionaryIds.filter(member => enabled.has(member)).length ?? 0 };
+      };
       return { ...profile, packAvailable: pack !== null,
         effectivePackSettings: Object.fromEntries((pack?.settings ?? [])
           .map(setting => [setting.id, packSettingValue(pack, profile.packSettings, setting.id)])),
         effectiveOptions,
+        ankiDefinitionGroups: { monolingual: definitionGroup(effectiveOptions.ankiMonolingualGroup),
+          bilingual: definitionGroup(effectiveOptions.ankiBilingualGroup) },
         theme: { selected: effectiveOptions.popupTheme, renderer: popupRenderer(effectiveOptions.popupTheme),
           variant: effectiveOptions.popupThemeVariant },
       };
