@@ -328,13 +328,14 @@ test("every supplied frequency dictionary keeps its tag in the first and later e
 
 test("averaged hidden tags leave every pitch badge, hide all-hidden groups and follow live toggles and aliases", t => {
   const f = fixture(t);
-  const pitch = dictionary => ({ dictionary, pitches: [{ position: 0, pattern: "", nasal: [], devoice: [] }],
+  // Each dictionary its own accent, which Hide repeated pitch accents keeps.
+  const pitch = (dictionary, position) => ({ dictionary, pitches: [{ position, pattern: "", nasal: [], devoice: [] }],
     transcriptions: [] });
   const sources = Array.from({ length: 10 }, (_, index) => `Rank ${index + 1}`);
   const second = { ...RESULT, term: { ...RESULT.term, expression: "食う", reading: "くう",
     frequencies: sources.map((dictionary, index) => ({ dictionary,
       frequencies: [{ value: 100 * (index + 1), displayValue: String(100 * (index + 1)) }] })),
-    pitches: ["NHK", "Daijirin", "Shinmeikai"].map(pitch) } };
+    pitches: ["NHK", "Daijirin", "Shinmeikai"].map((dictionary, index) => pitch(dictionary, index)) } };
   const presentation = sources.map(title => ({ title, frequencyMode: "rank-based" }));
   const options = { ...f.options.normaliseOptions({}), showFrequencyDictionaryNames: true,
     dictionaryPresentation: presentation, expandAll: true };

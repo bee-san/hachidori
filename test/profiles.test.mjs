@@ -22,7 +22,7 @@ const plain = value => (value === undefined ? undefined : JSON.parse(JSON.string
 function beforeVideoFormats(value) {
   const options = Object.fromEntries(Object.entries(plain(value))
     .filter(([key]) => !["videoAudioFormat", "videoAudioBitrate", "videoImageFormat", "videoImageQuality",
-      "pitchAccentLongEi", "ankiMonolingualGroup", "ankiBilingualGroup"].includes(key)));
+      "pitchAccentLongEi", "deduplicatePitchAccents", "ankiMonolingualGroup", "ankiBilingualGroup"].includes(key)));
   delete options.experimental?.avifScreenshots;
   return options;
 }
