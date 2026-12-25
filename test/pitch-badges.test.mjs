@@ -228,7 +228,7 @@ test("the headword's pitch is written as its dictionary writes it, with ・ betw
     assert.equal(reading().querySelectorAll(mora).length, 8);
     // A kana headword keeps its own spelling, so other kana or a ・ follow it.
     render("ありがとう", "ありがとう", pitch("NHK", entry(0, "LHLLL アリガトー")));
-    assert.equal(expression().firstChild.textContent, "ありがとう");
+    assert.equal(expression().textContent, "ありがとうアリガトー");
     assert.equal(reading().textContent, "アリガトー");
     render("いただきます", "いただきます", pitch("NHK", entry(0, "LHHH-.HL")));
     assert.equal(expression().textContent, "いただきますいただき・ます");

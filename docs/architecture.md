@@ -1648,17 +1648,17 @@ no downstep hook unless its phrase drops, the graph starts a new line at each
 phrase, and the first mora of each later phrase carries
 `data-accent-phrase-start`. The pitch text writes `・` before that mora, as
 NHK does (はん・えいきゅうてき, #840), in a
-`span.pronunciation-accent-phrase-separator` that is not a mora; the headword's
-reading, labels and Anki fields keep the plain reading. A pattern with neither mark reads as before, and a
+`span.pronunciation-accent-phrase-separator` that is not a mora, and so does
+the headword's pitch (#829); labels and Anki fields keep the plain reading. A pattern with neither mark reads as before, and a
 pattern of more than one phrase has no group. A string position may also end
 in the word's actual pronunciation (#810): kana after a space, following
 either a pattern or a downstep number, so 症候群 しょうこうぐん is
 `{"reading": "しょうこうぐん", "pitches": [{"position": "LHHLLL ショーコーグン"}]}`
 or `"3 ショーコーグン"`, and 千載一遇 `"LHHH-.LHHH- センザイイチグー"`. The
-pitch list and the Anki `{pitch-accent-graphs-jj}` labels write those kana in
-place of the reading, and the position, `nasal` and `devoice` count their
-morae. The reading still keys the entry: lookups, the headword's reading and
-its pitch, and every label use it. The kana ride in `position` because
+pitch list, the headword's pitch (#829) and the Anki
+`{pitch-accent-graphs-jj}` labels write those kana in place of the reading, and
+the position, `nasal` and `devoice` count their morae. The reading still keys
+the entry: lookups, the headword's furigana and every label use it. The kana ride in `position` because
 hoshidicts reads only the `position`, `nasal` and `devoice` of a pitch and
 hands a string position over whole; a position without them reads as before.
 Yomitan accepts only `H` and `L` in a string position, so a dictionary that
@@ -1669,7 +1669,7 @@ The rule is by mora: an い or イ straight after an え-row mora (え け げ �
 て で ね へ べ ぺ め れ, or one ending in a small ぇ, in either kana) becomes
 ー, unless it is the first mora of an accent phrase, which belongs to another
 word. No other word boundary is known to it, so 毛糸 けいと reads けーと too. It changes the popup's pitch
-text alone, not the headword's reading, labels or Anki fields. `reading [n]` stays in
+text alone, not the headword's pitch, labels or Anki fields. `reading [n]` stays in
 every accent's tooltip and accessibility label. Design's **Hide repeated
 pitch accents** (`deduplicatePitchAccents`, on by default) shows an accent once,
 under the first pitch dictionary in order that gives it: accents are equal when
@@ -1687,9 +1687,16 @@ headword's size, a quarter of the headword's size after it (Yomitan's 0.5em of
 its 14 px text beside a 2em headword), in the furigana's colour. 好き嫌い reads
 好(す)き嫌(きら)い, then すき＼きらい. A headword without kanji spelt in its
 reading's kana (てくてく, or テレビ read てれび) has no furigana and carries the
-pitch on its own kana, as JL marks one. A headword in kanji whose reading is
+pitch on its own kana, as JL marks one. The headword's pitch is the first that
+the preferred pitch dictionary, else the first one in order, gives, written as
+that dictionary writes it (#829): 先生 reads せんせい in its furigana, then
+センセー from `"3 センセー"`, and 半永久的 はん・えいきゅうてき from
+`HL.LHHHHH-`. A kana headword keeps its spelling, so where the dictionary's
+kana differ by more than script, or have a `・`, the reading follows it
+(ありがとう, then アリガトー). A headword in kanji whose reading is
 itself has no reading to show, as in Yomitan (`data-reading-is-same`), and no
-kana to carry a pitch. **Reading pitch style** picks the notation. Contour, the
+kana to carry a pitch unless the dictionary gives its own. JL, Bee's Theme and
+Crystal draw their own marker on the reading. **Reading pitch style** picks the notation. Contour, the
 default, draws a line over high morae, under low ones and a stroke at each rise
 and drop in the pitch colour. Overline builds the morae with the badges'
 `createPronunciationText`, so the headword's pitch shows the badges' line over
