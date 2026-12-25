@@ -1021,7 +1021,7 @@ input[type="checkbox"] {
  * the drawing differs. Selections and one-off choices stay checkboxes.
  */
 .lookup-enable > input[type="checkbox"],
-input:is(.dict-enabled, .audio-enabled, .keybind-enabled-input, .user-script-enabled) {
+input:is(.dict-enabled, .dict-kanji-click-only, .audio-enabled, .keybind-enabled-input, .user-script-enabled) {
   --switch-knob: var(--border-strong);
   appearance: none;
   width: 36px;
@@ -1033,40 +1033,40 @@ input:is(.dict-enabled, .audio-enabled, .keybind-enabled-input, .user-script-ena
   cursor: pointer;
 }
 .lookup-enable > input[type="checkbox"]:checked,
-input:is(.dict-enabled, .audio-enabled, .keybind-enabled-input, .user-script-enabled):checked {
+input:is(.dict-enabled, .dict-kanji-click-only, .audio-enabled, .keybind-enabled-input, .user-script-enabled):checked {
   --switch-knob: var(--accent-contrast);
   border-color: var(--accent-fill);
   background-color: var(--accent-fill);
   background-position: calc(100% - 1px) 50%;
 }
 .lookup-enable > input[type="checkbox"]:disabled,
-input:is(.dict-enabled, .audio-enabled, .keybind-enabled-input, .user-script-enabled):disabled {
+input:is(.dict-enabled, .dict-kanji-click-only, .audio-enabled, .keybind-enabled-input, .user-script-enabled):disabled {
   cursor: default;
   opacity: 0.55;
 }
 @media (prefers-reduced-motion: no-preference) {
   .lookup-enable > input[type="checkbox"],
-  input:is(.dict-enabled, .audio-enabled, .keybind-enabled-input, .user-script-enabled) {
+  input:is(.dict-enabled, .dict-kanji-click-only, .audio-enabled, .keybind-enabled-input, .user-script-enabled) {
     transition: background-position 120ms ease, background-color 120ms ease;
   }
 }
 /* Windows contrast themes: system colours, the knob's position still says which. */
 @media (forced-colors: active) {
   .lookup-enable > input[type="checkbox"],
-  input:is(.dict-enabled, .audio-enabled, .keybind-enabled-input, .user-script-enabled) {
+  input:is(.dict-enabled, .dict-kanji-click-only, .audio-enabled, .keybind-enabled-input, .user-script-enabled) {
     forced-color-adjust: none;
     --switch-knob: CanvasText;
     border-color: CanvasText;
     background-color: Canvas;
   }
   .lookup-enable > input[type="checkbox"]:checked,
-  input:is(.dict-enabled, .audio-enabled, .keybind-enabled-input, .user-script-enabled):checked {
+  input:is(.dict-enabled, .dict-kanji-click-only, .audio-enabled, .keybind-enabled-input, .user-script-enabled):checked {
     --switch-knob: HighlightText;
     border-color: Highlight;
     background-color: Highlight;
   }
   .lookup-enable > input[type="checkbox"]:disabled,
-  input:is(.dict-enabled, .audio-enabled, .keybind-enabled-input, .user-script-enabled):disabled {
+  input:is(.dict-enabled, .dict-kanji-click-only, .audio-enabled, .keybind-enabled-input, .user-script-enabled):disabled {
     --switch-knob: GrayText;
     border-color: GrayText;
     background-color: Canvas;
@@ -1177,6 +1177,7 @@ input:is(.dict-enabled, .audio-enabled, .keybind-enabled-input, .user-script-ena
 }
 .dict-canonical,
 .dict-pinned,
+.dict-kanji-click-note,
 .dict-metadata,
 .dict-memory,
 .dict-update-status,
@@ -1190,6 +1191,9 @@ input:is(.dict-enabled, .audio-enabled, .keybind-enabled-input, .user-script-ena
 }
 .dict-badge.is-empty {
   display: none;
+}
+.dict-kanji-click-note.is-unused {
+  color: var(--text);
 }
 .dict-update-status.is-available {
   color: var(--accent);
@@ -1210,19 +1214,22 @@ input:is(.dict-enabled, .audio-enabled, .keybind-enabled-input, .user-script-ena
 .dict-memory {
   flex-basis: 100%;
 }
-.dict-schedule {
+.dict-schedule,
+.dict-kanji-click {
   flex-basis: 100%;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px 16px;
 }
-.dict-schedule label {
+.dict-schedule label,
+.dict-kanji-click label {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.dict-next-check {
+.dict-next-check,
+.dict-kanji-click-hint {
   color: var(--text-dim);
   font-size: var(--font-caption);
 }
