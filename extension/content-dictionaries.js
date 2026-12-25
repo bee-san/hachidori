@@ -36,6 +36,8 @@
         revision: typeof entry.revision === "string" ? entry.revision : "",
         enabled: entry.enabled !== false,
         favorite: entry.favorite === true,
+        // The engine leaves it out of word lookups, so a change refreshes them.
+        ...(entry.kanjiClickOnly === true ? { kanjiClickOnly: true } : {}),
         termCount: nonnegativeCount(entry.termCount),
         frequencyCount: nonnegativeCount(entry.frequencyCount),
         frequencyMode: entry.frequencyMode,

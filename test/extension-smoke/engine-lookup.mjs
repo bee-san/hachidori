@@ -55,6 +55,34 @@ describe("engine: lookups and errors", () => {
         clicked.ok === true && clicked.results.some(({ term }) =>
           term.frequencies.some(group => group.dictionary === kanjiTitle && group.frequencies[0].value === 3)
           && term.glossaries.some(glossary => glossary.dictionary === kanjiTitle)), JSON.stringify(clicked));
+
+      // Only show for clicked kanji, on both term dictionaries of this step's.
+      const keepForClicks = async (kept) => {
+        const state = await storedDictionaryState();
+        return request("hd_apply_state", { baseRevision: state.revision, dictionaries: state.dictionaries.map(
+          ({ kanjiClickOnly, ...row }) => (kept && [kanjiTitle, wordTitle].includes(row.title) ? { ...row, kanjiClickOnly: true } : row)) });
+      };
+      const uses = (reply, title) => reply.results.some(({ term }) =>
+        [...term.glossaries, ...term.frequencies].some(({ dictionary }) => dictionary === title));
+      const applied = await keepForClicks(true);
+      const ids = applied.state.dictionaries.map(({ id }) => id);
+      const kept = await request("hd_lookup", { text: "食", maxResults: 32, scanLength: 16 });
+      const profile = await request("hd_lookup", { text: "食", maxResults: 32, scanLength: 16, language: "ja", dictionaries: ids });
+      check("a dictionary kept for clicked kanji gives word lookups no entries or frequencies, a profile's included",
+        applied.ok === true && applied.loadPath === "order-only" && [kept, profile].every((reply) => reply.ok === true
+          && reply.results.length > 0 && !uses(reply, kanjiTitle) && !uses(reply, wordTitle)),
+        JSON.stringify({ applied, kept, profile }));
+      const keptClick = await request("hd_lookup_dictionary", { dictionary: kanjiTitle, text: "食", maxResults: 32, scanLength: 16 });
+      equal("it answers a clicked kanji as before", JSON.stringify(keptClick.results), JSON.stringify(clicked.results));
+      const updated = await request("hd_import", { fileName: "again.zip", blobUrl: createObjectURL(buildTitledZip(kanjiTitle,
+        { terms: [["食", "", "", "", 0, ["newer kanji card"], 1, ""]], termMeta: [["食", "freq", 3]] })) });
+      const afterUpdate = await request("hd_lookup", { text: "食", maxResults: 32, scanLength: 16 });
+      check("a reimport keeps a dictionary for clicked kanji only",
+        updated.ok === true && (await storedDictionaryState()).dictionaries.find(({ title }) => title === kanjiTitle).kanjiClickOnly === true
+          && !uses(afterUpdate, kanjiTitle), JSON.stringify({ updated, afterUpdate }));
+      await keepForClicks(false);
+      const restored = await request("hd_lookup", { text: "食", maxResults: 32, scanLength: 16 });
+      check("turned off, it is back in word lookups", uses(restored, kanjiTitle) && uses(restored, wordTitle), JSON.stringify(restored));
     } finally {
       const state = await storedDictionaryState();
       for (const title of [kanjiTitle, wordTitle]) {

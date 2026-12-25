@@ -350,7 +350,7 @@ export async function backupEngineScenarios({
   const disabled = current.state.dictionaries.find(entry => entry.title === disabledTitle);
   await accepted("hd_apply_state", { baseRevision: current.state.revision,
     dictionaries: current.state.dictionaries.map(entry => entry.id === disabled.id
-      ? { ...entry, enabled: false, displayName: "My media", favorite: true } : entry) });
+      ? { ...entry, enabled: false, displayName: "My media", favorite: true, kanjiClickOnly: true } : entry) });
   current = await read();
   assert.equal((await sendWorker("hd_state_cas", { baseRevision: current.state.revision,
     dictionaries: current.state.dictionaries, groups: [{ id: "backup-group", name: "Saved", dictionaryIds: [disabled.id] }] })).ok, true);

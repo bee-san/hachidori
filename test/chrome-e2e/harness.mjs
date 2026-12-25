@@ -391,6 +391,7 @@ const PLANNED = [
   "the Settings enabled control disables one logical package",
   "a disabled selected term dictionary falls back to native kanji",
   "re-enabling a selected term-only kanji dictionary restores its saved route",
+  "a dictionary only for clicked kanji is left out of a hover and still answers a click",
   "a combined archive can use its term entries for clicked kanji",
   "selecting a kanji-bank dictionary keeps the native kanji view",
   `the hovered word is highlighted under CSS.highlights["${HIGHLIGHT_NAME}"]`,

@@ -2870,6 +2870,22 @@ renames and membership edits keep the reference.
 
 ![A clicked-kanji group with one tab per member](assets/kanji-group-popup.png)
 
+Settings → Dictionaries → Details → **Only show for clicked kanji** stores
+`kanjiClickOnly: true` on the package row; off, the row has no such field. It
+belongs to the package, like its display name, so it holds in every profile and
+survives updates, reimports and backups. While any loaded package has it, the
+engine service names the other packages in the native `dictionaries` selection of
+each `hd_lookup` and `hd_segment`, so the kept package gives ordinary lookups,
+links, the search page, word highlighting and the Relay API's term entries no
+results, frequencies or pitches. `hd_lookup_dictionary` and `hd_kanji` read it
+as before. It is not offered as a sorting or blur frequency dictionary. The
+switch never changes the clicked-kanji choice: the row says when no click would
+open the package and links to Design.
+
+![Only show for clicked kanji in a dictionary's Details](assets/kanji-click-only-setting.png)
+
+![食 scanned without the switch, scanned with it, and clicked with it](assets/kanji-click-only-popup.png)
+
 Back stores the exact term request and its current tab, expanded-results flag,
 scroll position and disclosure states as data, not detached DOM or renderer
 closures. The renderer-owned capture accessor follows local tab changes and is

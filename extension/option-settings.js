@@ -21,7 +21,7 @@ import {
   scriptStoreController, updateKeybindSettings, updateWordHighlightSettings, userScriptController, WORD_HIGHLIGHT_SWITCHES,
   WORKER_TARGET,
 } from "./settings.js";
-import { dictionaries, dictionaryLabel, dictionaryState } from "./library-settings.js";
+import { dictionaries, dictionaryLabel, dictionaryState, renderKanjiClickOnlyRows } from "./library-settings.js";
 import {
   attachDefinitionBlurHandlers, renderDefinitionBlurControls, renderDefinitionBlurFrequencyChoices,
 } from "./lookup-stats-settings.js";
@@ -117,7 +117,7 @@ function selectionFromValue(value) {
 }
 
 function isAvailableFrequencyDictionary(dictionary) {
-  return dictionary.enabled !== false && hasCapability(dictionary, "freq");
+  return dictionary.enabled !== false && dictionary.kanjiClickOnly !== true && hasCapability(dictionary, "freq");
 }
 
 function selectedFrequencyDictionary(title = options.frequencyDictionary) {
@@ -574,6 +574,7 @@ function renderOptions() {
   renderActivationControls();
   renderFrequencyOrder();
   renderKanjiChoices();
+  renderKanjiClickOnlyRows();
   renderFrequencyChoices();
   renderCompactSummaryControls();
   renderPopupImageSources();
