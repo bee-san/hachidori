@@ -2152,6 +2152,10 @@ html[data-hoshidicts-theme="girlypop"],
   font: 700 20px/1 "Segoe UI", sans-serif;
 }
 
+.gsm-hoshidicts-mine-button[hidden] {
+  display: none;
+}
+
 .gsm-hoshidicts-mine-button:hover:not(:disabled) {
   background: var(--hoshidicts-accent-soft);
 }

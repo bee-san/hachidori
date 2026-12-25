@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
@@ -563,6 +564,19 @@ test("a host-planned browser-speech request is carried only into the matching su
   assert.deepEqual(submitted.clientSpeech, clientSpeech);
 });
 
+test("a Template whose deck Anki lacks leaves no Anki button spinning", async t => {
+  const f = fixture(t, async type => {
+    assert.equal(type, "hd_anki_status");
+    return { available: false, configKey: "current", error: "Anki has no deck named “Mining”. Choose an available deck." };
+  });
+  f.controller.update(configured);
+  f.controller.bind([f.items[0]], f.context);
+  await until(() => f.items[0].add?.hidden);
+  // The button keeps its spinning state, so the attribute alone has to hide it.
+  assertChecking(f.items[0]);
+  assert.match(readFileSync(new URL("../extension/render/reader.css", import.meta.url), "utf8"),
+    /\.gsm-hoshidicts-mine-button\[hidden\] \{\s*display: none;\s*\}/u);
+});
 test("late preflight cannot expose retired controls and an uncertain write opens Anki instead of retrying", async t => {
   const held = Promise.withResolvers();
   let pending = true, writes = 0;
