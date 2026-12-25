@@ -95,6 +95,8 @@ const MAX_LOOKUP_TEXT_BYTES = 4 * 1024;
 const MAX_MEDIA_DICTIONARY_BYTES = 1024;
 const MAX_MEDIA_PATH_BYTES = 4 * 1024;
 const UTF8 = new TextEncoder();
+// About how much of a dictionary a collection export reads at a time.
+const COLLECTION_ROW_BYTES = 1024 * 1024;
 
 const MEDIA_TYPES = {
   avif: "image/avif",
@@ -3797,9 +3799,9 @@ async function backupFileDirectory(create = false) {
   return (await navigator.storage.getDirectory()).getDirectoryHandle(BACKUP_FILE_DIRECTORY, { create });
 }
 
-async function writeBackupFile(write) {
+async function writeBackupFile(write, extension = "zip") {
   const directory = await backupFileDirectory(true);
-  const name = `${globalThis.crypto.randomUUID()}.zip`;
+  const name = `${globalThis.crypto.randomUUID()}.${extension}`;
   const handle = await directory.getFileHandle(name, { create: true });
   const output = await handle.createWritable();
   try {
@@ -3862,6 +3864,60 @@ function collectBackupFiles(root, prefix, assertPath, output) {
     else if ((stat.mode & 0o170000) === 0o100000) output.push({ path, data: backupFileData(absolute, stat.size) });
     else throw new Error(`Dictionary generation contains a non-file entry: ${path}`);
   }
+}
+
+// A package's rows in pieces, so that lookups can run between them.
+function* packageRows(path) {
+  if (engine.ccall("hdw_rows_open", "number", ["string"], [path]) !== 1) throw new Error(lastError());
+  try {
+    while (true) {
+      const rows = parseJson(engine.ccall("hdw_rows_next", "string", ["number"], [COLLECTION_ROW_BYTES]), "hdw_rows_next");
+      throwIfEngineFailed("hdw_rows_next");
+      if (rows.length === 0) return;
+      yield rows;
+    }
+  } finally {
+    engine.ccall("hdw_rows_close", null, [], []);
+  }
+}
+
+function collectionDictionary({ title, path }) {
+  const FS = engine.FS;
+  const readText = name => FS.readFile(`${path}/${name}`, { encoding: "utf8" });
+  const summary = parseJson(readText("index.json"), `${title}'s index.json`);
+  // Early engines kept the stylesheet in its own file.
+  if (!summary.styles && exists(`${path}/styles.css`)) summary.styles = readText("styles.css");
+  let media = null;
+  if (exists(`${path}/media.bin`)) {
+    const { size } = FS.stat(`${path}/media.bin`);
+    const data = backupFileData(`${path}/media.bin`, size);
+    media = { size, read: async (offset, length) => (data instanceof Blob
+      ? new Uint8Array(await data.slice(offset, offset + length).arrayBuffer()) : data.readUint8Array(offset, length)) };
+  }
+  return { title, summary, media, mediaType, rows: () => packageRows(path) };
+}
+
+// Every installed dictionary but the personal ones, disabled ones too, as one
+// file Yomitan's Import Dictionary Collection reads (docs/yomitan-collection.md).
+async function exportYomitanCollection() {
+  const [{ writeYomitanCollection }, { state }] = await Promise.all([
+    import("./yomitan-collection-export.js"), requestDictionaryStorage(),
+  ]);
+  const dictionaries = (state?.dictionaries ?? []).filter(({ title }) => !isPersonalDictionaryTitle(title));
+  if (dictionaries.length === 0) throw new Error("There are no imported dictionaries to export.");
+  if (dictionaries.some(dictionary => dictionaryRoot(dictionary) === null)) {
+    throw new Error("Cannot export an invalid dictionary path.");
+  }
+  const write = output => writeYomitanCollection(dictionaries.map(collectionDictionary), output);
+  if (storageBackend === "opfs") {
+    return writeBackupFile(async output => {
+      await write(part => output.write(part));
+      await output.close();
+    }, "json");
+  }
+  const parts = [];
+  await write(part => { parts.push(new Blob([part])); });
+  return { name: null, file: new Blob(parts, { type: "application/json" }) };
 }
 
 async function discardPreparedBackup() {
@@ -4080,9 +4136,18 @@ function assertLegacyRemoval(state, message, target) {
   if (user) throw new Error(`This dictionary is used by ${languageName(user[0])} on the linked Hachidori. Remove it there.`);
 }
 
+// An export's URL, which hd_backup_release frees with its temporary file.
+function ownedExport({ name, file }) {
+  const blobUrl = URL.createObjectURL(file);
+  backupUrls.set(blobUrl, name);
+  return { blobUrl, size: file.size };
+}
+
 const HANDLERS = {
-  async hd_backup_export() {
+  // `format: "yomitan"` asks for a Yomitan dictionary collection in place of a backup.
+  async hd_backup_export(message) {
     await ensureLoaded();
+    if (message.format === "yomitan") return ownedExport(await exportYomitanCollection());
     const [{ createBackupArchive, assertBackupPath }, { assertBackupProfiles, assertBackupSnapshot }] = await Promise.all([
       import("./backup-archive.js"), import("./backup-state.js"),
     ]);
@@ -4098,9 +4163,7 @@ const HANDLERS = {
     const exported = storageBackend === "opfs"
       ? await writeBackupFile(output => createBackupArchive(snapshot, files, lookupStatsRows, undefined, output, profiles))
       : { name: null, file: await createBackupArchive(snapshot, files, lookupStatsRows, undefined, undefined, profiles) };
-    const blobUrl = URL.createObjectURL(exported.file);
-    backupUrls.set(blobUrl, exported.name);
-    return { blobUrl, size: exported.file.size };
+    return ownedExport(exported);
   },
 
   async hd_backup_release(message) {

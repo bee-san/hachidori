@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Settings → Dictionaries → Add dictionaries: Yomitan ZIP and MDX imports, the
+// Settings → Dictionaries → Add dictionaries: Yomitan ZIP, collection and MDX imports, the
 // replace-or-install decision, the drop zone, the recommended installer and
 // the import progress list.
 
@@ -19,6 +19,7 @@ import { readDictionaryArchiveIdentity } from "./dictionary-import-archive.js";
 import { IMPORT_ATTEMPTS, importWithRetries } from "./dictionary-import-attempts.js";
 import { dictionaryImportError } from "./dictionary-import-errors.js";
 import { recordUserError } from "./debug-log.js";
+import { readYomitanCollection } from "./yomitan-collection.js";
 import {
   describeRevisionComparison,
   dictionaryImportMatches,
@@ -506,7 +507,7 @@ function batchSummary({ total, imported, withNotes, cancelled, aborted, singular
   };
 }
 
-async function runImportBatch(items, importOne, singular, plural, describeItem) {
+async function runImports(files) {
   if (importing || installingRecommended) {
     return;
   }
@@ -518,15 +519,13 @@ async function runImportBatch(items, importOne, singular, plural, describeItem) 
   clearImportResults();
   importedTitles = [];
   renderLanguageMoves();
-  setImportEntries(items.map((item, index) => ({
-    id: String(index),
-    ...describeItem(item),
-  })));
 
   let imported = 0;
   let withNotes = 0;
   let cancelled = 0;
   try {
+    const items = groupImportFiles(files.some(isCollectionFile) ? await readCollections(files, signal) : files);
+    setImportEntries(items.map((item, index) => ({ id: String(index), ...describeImportItem(item) })));
     for (const [index, item] of items.entries()) {
       // Cancel lets an import that has started finish, then starts no other.
       if (signal.aborted) {
@@ -536,9 +535,9 @@ async function runImportBatch(items, importOne, singular, plural, describeItem) 
       }
       let outcome;
       try {
-        outcome = await importOne(item, index, items.length); // NOSONAR: each import reviews and commits the state left by the previous item
+        outcome = await importGroupedItem(item, index, items.length); // NOSONAR: each import reviews and commits the state left by the previous item
       } catch (error) {
-        const failure = dictionaryImportError(error, describeItem(item).name, "preparing the import");
+        const failure = dictionaryImportError(error, describeImportItem(item).name, "preparing the import");
         updateImportResult(index, { text: failure.message, tone: "error" }, failure);
         continue;
       }
@@ -550,8 +549,9 @@ async function runImportBatch(items, importOne, singular, plural, describeItem) 
         await reloadDictionaries(); // NOSONAR: the next archive is checked against the state this one committed
       } else if (outcome === "cancelled") cancelled += 1;
     }
+    const onlyArchives = items.every((item) => item.kind === "zip");
     const { text, tone } = batchSummary({ total: items.length, imported, withNotes, cancelled,
-      aborted: signal.aborted, singular, plural });
+      aborted: signal.aborted, singular: onlyArchives ? "archive" : "file", plural: onlyArchives ? "archives" : "files" });
     setImportState(text, tone);
     await reloadDictionaries();
     renderLanguageMoves();
@@ -566,6 +566,30 @@ async function runImportBatch(items, importOne, singular, plural, describeItem) 
     // Hiding the focused Cancel would drop keyboard focus to the page.
     if (cancelFocused) element("import-file").focus();
   }
+}
+
+const isCollectionFile = (file) => /\.json$/iu.test(file.name);
+
+// Puts an archive of each of its dictionaries in the place of a Yomitan
+// dictionary collection (docs/yomitan-collection.md), and { name, error } in
+// that of one that cannot be read. Cancel leaves none of them.
+async function readCollections(files, signal) {
+  const read = [];
+  for (const file of files) {
+    if (!isCollectionFile(file)) {
+      read.push(file);
+      continue;
+    }
+    const onProgress = (done) => setImportState(`Reading ${file.name} — ${Math.floor(done * 100)}%`, "busy");
+    try {
+      const dictionaries = await readYomitanCollection(file, { onProgress, signal }); // NOSONAR: one large file is read at a time
+      for (const { title, archive } of dictionaries) read.push(new File([archive], `${title}.zip`));
+    } catch (error) {
+      if (signal.aborted) return [];
+      read.push({ name: file.name, error });
+    }
+  }
+  return read;
 }
 
 // An MDX dictionary is one .mdx plus the .mdd resource files named after its
@@ -619,6 +643,10 @@ async function importMdx(item, index, total) {
 
 async function importGroupedItem(item, index, total) {
   if (item.kind === "mdx") return importMdx(item, index, total);
+  if (item.file.error !== undefined) {
+    updateImportResult(index, { text: `Not imported: ${item.file.error.message}`, tone: "error" }, item.file.error);
+    return "failed";
+  }
   if (item.kind === "orphan-mdd") {
     updateImportResult(index, {
       text: "Not imported: choose this .mdd together with the .mdx it belongs to.",
@@ -630,6 +658,7 @@ async function importGroupedItem(item, index, total) {
 }
 
 function importItemPurpose(item) {
+  if (item.file.error !== undefined) return "Yomitan dictionary collection";
   if (item.kind === "orphan-mdd") return "MDD resource file";
   if (item.kind !== "mdx") return "Yomitan ZIP file";
   const count = item.resources.length;
@@ -639,13 +668,6 @@ function importItemPurpose(item) {
 
 function describeImportItem(item) {
   return { name: item.file.name, purpose: importItemPurpose(item) };
-}
-
-function runImports(files) {
-  const items = groupImportFiles(files);
-  const onlyArchives = items.every((item) => item.kind === "zip");
-  return runImportBatch(items, importGroupedItem, onlyArchives ? "archive" : "file",
-    onlyArchives ? "archives" : "files", describeImportItem);
 }
 
 function hasDroppedFiles(event) {
