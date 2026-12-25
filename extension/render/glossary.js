@@ -273,6 +273,14 @@
     return separator;
   }
 
+  // The mark of a long vowel that is optional (#828).
+  function markOptionalLong(documentRef, mora) {
+    mora.dataset.optionalLong = "true";
+    const indicator = documentRef.createElement("span");
+    indicator.className = "pronunciation-optional-long-indicator";
+    mora.appendChild(indicator);
+  }
+
   // A pattern as one level per mora and then the particle's: an accent-phrase
   // pattern's particle is high after a final "-" and low otherwise.
   function pitchAccentLevels(positions) {
@@ -367,13 +375,28 @@
   // downstep number "3 ショーコーグン". The engine keeps only the keys of a
   // pitch it knows and hands this string over whole, so the kana travel in
   // it. The pitch list and the headword's pitch write them in place of the
-  // reading, and the position counts their morae.
+  // reading, and the position counts their morae. "(ー)" in them is a long vowel
+  // that is optional (#828): 先生 "3 センセ(ー)" is said センセー or センセイ.
+  // optionalLong counts those morae from 1, as nasal and devoice do.
   function pitchAccentParts(pitch) {
     const pattern = typeof pitch?.pattern === "string" ? pitch.pattern : "";
-    if (pattern === "") return { positions: pitch?.position, pronunciation: "" };
-    const [, positions, pronunciation] = /^(\S+)\s+(\S.*)$/u.exec(pattern) ?? [null, pattern, ""];
+    if (pattern === "") return { positions: pitch?.position, pronunciation: "", optionalLong: [] };
+    const [, positions, kana] = /^(\S+)\s+(\S.*)$/u.exec(pattern) ?? [null, pattern, ""];
+    const optionalLong = [];
+    let pronunciation = "";
+    kana.trimEnd().split("(ー)").forEach((part, index) => {
+      if (index > 0) {
+        pronunciation += "ー";
+        optionalLong.push(splitPitchAccentMorae(pronunciation).length);
+      }
+      pronunciation += part;
+    });
     return { positions: pronunciation !== "" && /^\d+$/u.test(positions) ? Number(positions) : positions,
-      pronunciation: pronunciation.trimEnd() };
+      pronunciation, optionalLong };
+  }
+
+  function pitchAccentOptionalLong(pitch) {
+    return pitchAccentParts(pitch).optionalLong;
   }
 
   // The kana a pitch is written in: its own pronunciation, else the reading.
@@ -387,18 +410,6 @@
     const positions = pitchAccentPositions(pitch);
     if (typeof positions !== "string") return String(positions);
     return accentPhraseDownsteps(positions)?.join("-") ?? String(getDownstepPositions(positions));
-  }
-
-  // Design → Show えい as a long vowel (#810): せんせい is usually said
-  // センセー, so an い mora straight after an え-row mora, or after one ending
-  // in a small ぇ, is written ー. An い that starts an accent phrase belongs to
-  // another word and stays; no other word boundary is known here, so 毛糸
-  // けいと lengthens too.
-  const E_ROW_MORA = /[えけげせぜてでねへべぺめれぇエケゲセゼテデネヘベペメレェ]$/u;
-  function lengthenEiMorae(morae, positions) {
-    const phraseStarts = accentPhraseStarts(positions);
-    return morae.map((mora, index) => (mora === "い" || mora === "イ") && index > 0 && !phraseStarts.has(index)
-      && E_ROW_MORA.test(morae[index - 1]) ? "ー" : mora);
   }
 
   // The endings of the dictionary forms Yomitan's japanese-transforms.js
@@ -529,9 +540,10 @@
 
   // Yomitan's PronunciationGenerator (ext/js/display/pronunciation-generator.js
   // at 67db60d): the overlined text with its downstep hook and nasal and
-  // devoice marks, the [n] notation and the SVG graph.
-  // `categories` is moraPitchCategories.
-  function createPronunciationText(documentRef, morae, pitchPositions, nasalPositions, devoicePositions, categories = []) {
+  // devoice marks, the [n] notation and the SVG graph. The optional long vowel's
+  // mark is Hachidori's (#828). `categories` is moraPitchCategories.
+  function createPronunciationText(documentRef, morae, pitchPositions, nasalPositions, devoicePositions,
+    categories = [], optionalLongPositions = []) {
     const nasalPositionsSet = nasalPositions.length > 0 ? new Set(nasalPositions) : null;
     const devoicePositionsSet = devoicePositions.length > 0 ? new Set(devoicePositions) : null;
     const container = documentRef.createElement("span");
@@ -566,6 +578,7 @@
         indicator.className = "pronunciation-devoice-indicator";
         mora1.appendChild(indicator);
       }
+      if (optionalLongPositions.includes(next)) markOptionalLong(documentRef, mora1);
       if (nasalPositionsSet !== null && nasalPositionsSet.has(next) && characterNodes.length > 0) {
         mora1.dataset.nasal = "true";
         const group = documentRef.createElement("span");
@@ -694,12 +707,11 @@
   // options hide is not built. data-pronunciation is its `reading [n]` label,
   // and data-pitch-category its accent group from the term's word classes and
   // expression, on each mora and graph part instead where accent phrases
-  // differ. longEi writes the text's えい as えー.
+  // differ.
   function createPronunciationPitchAccent(documentRef, reading, pitch,
-    { text = true, position = true, graph = false, longEi = false, wordClasses = [], expression = reading } = {}) {
+    { text = true, position = true, graph = false, wordClasses = [], expression = reading } = {}) {
     const positions = pitchAccentPositions(pitch);
-    const kana = splitPitchAccentMorae(pitchAccentKana(reading, pitch));
-    const morae = longEi ? lengthenEiMorae(kana, positions) : kana;
+    const morae = splitPitchAccentMorae(pitchAccentKana(reading, pitch));
     const node = documentRef.createElement("li");
     node.className = "pronunciation";
     node.dataset.pitchAccentDownstepPosition = `${positions}`;
@@ -724,7 +736,7 @@
       const container = child("pronunciation-text-container", representations);
       container.lang = "ja";
       container.appendChild(createPronunciationText(documentRef, morae, positions, pitch.nasal, pitch.devoice,
-        moraCategories));
+        moraCategories, pitchAccentOptionalLong(pitch)));
     }
     if (position) {
       child("pronunciation-downstep-notation-container", representations)
@@ -1252,12 +1264,14 @@
   // The headword's pitch over `text`, the kana the pitch is written in or the
   // headword's own: a row of morae with a line over high ones and under low
   // ones and a stroke at each rise and drop, or with the "overline" style the
-  // pitch list's own Yomitan text, and ・ between accent phrases (#829). Nasal
-  // and devoice marks stay in the list: a nasal mark rewrites the kana.
+  // pitch list's own Yomitan text, with ・ between accent phrases (#829) and
+  // optional long vowels marked. Nasal and devoice marks stay in the list: a
+  // nasal mark rewrites the kana.
   // `categories` is moraPitchCategories.
   function createPitchContour(documentRef, text, { dictionary, pitch }, style, className, categories = []) {
     const positions = pitchAccentPositions(pitch);
     const morae = buildPitchAccentMorae(text, positions);
+    const optionalLong = pitchAccentOptionalLong(pitch);
     const downstep = pitchAccentDownstep(pitch);
     const contour = documentRef.createElement("span");
     contour.className = className;
@@ -1266,8 +1280,8 @@
     contour.title = [dictionary, `Pitch accent ${downstep}`].filter(Boolean).join(" · ");
     if (style === "overline") {
       contour.dataset.pitchStyle = "overline";
-      contour.append(...createPronunciationText(documentRef, morae.map((mora) => mora.text), positions, [], [], categories)
-        .children);
+      contour.append(...createPronunciationText(documentRef, morae.map((mora) => mora.text), positions, [], [], categories,
+        optionalLong).children);
       return contour;
     }
     const phraseStarts = accentPhraseStarts(positions);
@@ -1279,6 +1293,7 @@
       span.dataset.pitchLevel = mora.level;
       if (mora.transition) span.dataset.pitchTransition = mora.transition;
       span.textContent = mora.text;
+      if (optionalLong.includes(index + 1)) markOptionalLong(documentRef, span);
       contour.appendChild(span);
     }
     return contour;
@@ -2912,6 +2927,7 @@
     pitchAccentDownstep,
     pitchAccentKana,
     pitchAccentLevels,
+    pitchAccentOptionalLong,
     pitchAccentPositions,
     segmentFurigana,
     segmentizeFurigana,

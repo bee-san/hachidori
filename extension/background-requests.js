@@ -611,7 +611,7 @@ const WORKER_HANDLERS = {
     if (sender.id !== chrome.runtime.id || sender.url?.split(/[?#]/u)[0] !== chrome.runtime.getURL("settings.html")) {
       throw new Error("Backup downloads are available only from Hachidori Settings.");
     }
-    return getBackupDownloads().download();
+    return getBackupDownloads().download(message.format);
   },
   async hd_backup_base_read() {
     const stored = await chrome.storage.local.get([

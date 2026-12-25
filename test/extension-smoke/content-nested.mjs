@@ -221,7 +221,7 @@ async function livePresentationCase() {
           showFrequencyDictionaryNames: false, compactFrequencyNumbers: true, showPitchAccentFurigana: false,
           pitchAccentFuriganaDictionary: "Preferred pitch", pitchAccentFuriganaStyle: "overline", showPitchAccentBadge: false,
           showPitchAccentDictionaryNames: false, showPitchAccentText: false, showPitchAccentPosition: false,
-          showPitchAccentGraph: true, pitchAccentLongEi: true, deduplicatePitchAccents: false,
+          showPitchAccentGraph: true, deduplicatePitchAccents: false,
           hidePopupGrammarTags: true };
         const before = combined.sent.length;
         if (update === "options" || update === "metadata") combined.emitOptions(options);

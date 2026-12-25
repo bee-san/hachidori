@@ -83,6 +83,9 @@ test("a pitch's own pronunciation labels the kana graph and leaves the levels to
     .map(dot => dot.getAttribute("cy"))), Array(2).fill(["75", "25", "25", "75", "75", "75"]));
   assert.deepEqual([...root.querySelectorAll("svg")].map(svg => svg.getAttribute("aria-label")),
     ["しょうこうぐん: pitch accent LHHLLL", "しょうこうぐん: pitch accent 3"]);
+  // An optional long vowel (#828) is a plain ー.
+  const sensei = await render("せんせい", [group([pitch(0, "3 センセ(ー)")])], "pitch-accent-graphs-jj");
+  assert.deepEqual([...sensei.querySelectorAll("text")].map(node => node.textContent), ["セ", "ン", "セ", "ー"]);
 });
 
 test("absent, transcription-only, empty and invalid pitch data leave graph fields empty", async () => {

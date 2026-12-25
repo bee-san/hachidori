@@ -693,7 +693,6 @@ const OPTION_REQUIREMENTS = {
   showPitchAccentText: { requires: "pitchAccent", neutral: false },
   showPitchAccentPosition: { requires: "pitchAccent", neutral: false },
   showPitchAccentGraph: { requires: "pitchAccent", neutral: false },
-  pitchAccentLongEi: { requires: "pitchAccent", neutral: false },
   deduplicatePitchAccents: { requires: "pitchAccent", neutral: false },
   showPitchAccentColors: { requires: "pitchAccent", neutral: false },
   kanjiClickDictionary: { requires: "characterView", neutral: "" },
@@ -1965,7 +1964,9 @@ linked.
 GameSentenceMiner's overlay is an installation of its own with its own
 `languageSelection`. Its local option keys (`OVERLAY_LOCAL_OPTION_KEYS`) stay
 flat in its own record, one value per overlay as today, and are laid over the
-projection of whichever profile a lookup uses.
+projection of whichever profile a lookup uses. The popup layout keys among
+them (`OVERLAY_LAYOUT_OPTION_KEYS`) are laid over only once the overlay has
+changed them; until then each profile keeps the host's values.
 
 ### 17.6 Builds with different packs
 

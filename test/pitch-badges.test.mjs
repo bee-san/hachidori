@@ -240,33 +240,35 @@ test("the headword's pitch is written as its dictionary writes it, with ・ betw
   }
 });
 
-test("Show えい as a long vowel writes an い after an え-row mora as ー in the pitch list alone (#810)", t => {
+test("a dictionary marks an optional long vowel with (ー), which the pitch list shows as a marked ー (#828)", t => {
   const f = fixture(t);
-  const kana = node => [...node.querySelectorAll(".pronunciation-mora")].map(mora => mora.textContent).join("");
-  const render = (expression, reading, value, options = { pitchAccentLongEi: true }) => f.render(
-    result(expression, reading, [pitch("NHK", value)]), options)[0].querySelector(".pronunciation");
-  assert.equal(kana(render("先生", "せんせい", 3, {})), "せんせい", "off by default");
-  const sensei = render("先生", "せんせい", 3);
-  assert.deepEqual(levels(sensei), ["せ:low>high", "ん:high>high", "せ:high>low", "ー:low>low"]);
+  const render = (expression, reading, ...patterns) => [...f.render(result(expression, reading,
+    [pitch("NHK", ...patterns.map(pattern => entry(0, pattern)))]))[0].querySelectorAll(".pronunciation")];
+  const marked = node => [...node.querySelectorAll('.pronunciation-mora[data-optional-long="true"]')]
+    .map(mora => mora.dataset.position);
+  const [sensei] = render("先生", "せんせい", "3 センセ(ー)");
+  assert.deepEqual(levels(sensei), ["セ:low>high", "ン:high>high", "セ:high>low", "ー:low>low"]);
+  assert.deepEqual(marked(sensei), ["3"]);
+  assert.equal(sensei.querySelectorAll(".pronunciation-optional-long-indicator").length, 1);
   assert.equal(sensei.title, "NHK: せんせい [3]", "the label keeps the reading");
-  assert.equal(f.popup.querySelector(".gsm-hoshidicts-pitch-reading").textContent, "せんせい");
-  // Every え-row mora, a small ぇ and katakana; only the い next to it.
-  for (const [expression, reading, expected] of [["映画", "えいが", "えーが"], ["経緯", "けいい", "けーい"],
-    ["衛生兵", "えいせいへい", "えーせーへー"], ["シェイク", "しぇいく", "しぇーく"], ["メイド", "メイド", "メード"],
-    ["会員", "かいいん", "かいいん"], ["追い手", "おいて", "おいて"], ["家", "いえ", "いえ"]]) {
-    assert.equal(kana(render(expression, reading, 0)), expected);
+  // Each mark counts morae, not characters, and a plain ー has none.
+  assert.deepEqual(marked(render("少年兵制", "しょうねんへいせい", "LHHHHHHH ショーネンヘ(ー)セ(ー)")[0]), ["5", "7"]);
+  // えい is left as written where the dictionary does not mark it.
+  const [keito] = render("毛糸", "けいと", "LHH");
+  assert.equal(keito.querySelector(".pronunciation-text").textContent, "けいと");
+  assert.deepEqual(marked(keito), []);
+  // Accents that differ only in the mark both show, as with nasal and devoiced morae.
+  assert.deepEqual(render("先生", "せんせい", "3 センセ(ー)", "3 センセー").map(marked), [["3"], []]);
+  // The headword's pitch has the same mark, after the word or on a kana headword's own ー (#829).
+  for (const pitchAccentFuriganaStyle of ["contour", "overline"]) {
+    for (const [expression, reading] of [["先生", "せんせい"], ["センセー", "センセー"]]) {
+      f.render(result(expression, reading, [pitch("NHK", entry(0, "3 センセ(ー)"))]), { pitchAccentFuriganaStyle });
+      const contour = f.popup.querySelector(".gsm-hoshidicts-expression .gsm-hoshidicts-pitch-contour");
+      assert.equal(contour.textContent, "センセー");
+      assert.deepEqual([...contour.children].map(mora => mora.dataset.optionalLong), [undefined, undefined, undefined, "true"]);
+      assert.equal(contour.querySelectorAll(".pronunciation-optional-long-indicator").length, 1);
+    }
   }
-  // A pitch's own pronunciation lengthens the same way.
-  assert.equal(kana(render("先生", "せんせい", entry(0, "3 センセイ"))), "センセー");
-  // An い that starts an accent phrase is another word's.
-  assert.equal(kana(render("毛色", "けいろ", entry(0, "H.HL"))), "けいろ");
-  assert.equal(kana(render("毛色", "けいろ", entry(0, "HHL"))), "けーろ", "the rule knows no other boundary");
-  // The switch redraws an open popup's list and keeps its definitions.
-  render("先生", "せんせい", 3, {});
-  const card = f.popup.querySelector(".gsm-hoshidicts-glossary-card");
-  f.view.updateDictionaryPresentation({ pitchAccentLongEi: true });
-  assert.equal(kana(f.popup.querySelector(".pronunciation")), "せんせー");
-  assert.ok(card.isConnected && f.popup.querySelector(".gsm-hoshidicts-glossary-card") === card);
 });
 
 test("the overline reading pitch style draws the headword's pitch with the pronunciation list's Yomitan text", t => {

@@ -1662,20 +1662,19 @@ the entry: lookups, the headword's furigana and every label use it. The kana rid
 hoshidicts reads only the `position`, `nasal` and `devoice` of a pitch and
 hands a string position over whole; a position without them reads as before.
 Yomitan accepts only `H` and `L` in a string position, so a dictionary that
-uses either #810 form is for Hachidori. Design's **Show えい as a long
-vowel** (`pitchAccentLongEi`, off by default) writes the pitch text's えい as
-えー, as 日本国語大辞典 does: せんせい reads せんせー and センセイ, センセー.
-The rule is by mora: an い or イ straight after an え-row mora (え け げ せ ぜ
-て で ね へ べ ぺ め れ, or one ending in a small ぇ, in either kana) becomes
-ー, unless it is the first mora of an accent phrase, which belongs to another
-word. No other word boundary is known to it, so 毛糸 けいと reads けーと too. It changes the popup's pitch
-text alone, not the headword's pitch, labels or Anki fields. `reading [n]` stays in
+uses either #810 form is for Hachidori. A dictionary marks a
+long vowel that is optional (#828) by writing it `(ー)` in those kana, so 先生
+せんせい is `"3 センセ(ー)"`: usually said センセー, but センセイ as well. The pitch
+text and the headword's pitch write ー with a small △ under it, as 日本国語大辞典 marks センセイ, on a mora
+with `data-optional-long`, and the Anki labels write a plain ー. Only the
+dictionary knows which words lengthen (not 姪 めい or 毛糸 けいと), so no setting
+derives it from the reading. `reading [n]` stays in
 every accent's tooltip and accessibility label. Design's **Hide repeated
 pitch accents** (`deduplicatePitchAccents`, on by default) shows an accent once,
 under the first pitch dictionary in order that gives it: accents are equal when
 their kana and downstep are, so NHK's `0` and another dictionary's `LHH` for
-the same reading are one. Accents of one dictionary that differ in their nasal
-or devoiced morae are all shown (#841). A dictionary left with no accent of its
+the same reading are one. Accents of one dictionary that differ in their nasal,
+devoiced or optionally long morae are all shown (#841). A dictionary left with no accent of its
 own has no pronunciation group. Off, only a dictionary's repeat of its own accent is
 dropped. It changes the popup's pitch list alone, not the headword's pitch or
 Anki fields. **Show pitch on the reading**
@@ -4509,7 +4508,8 @@ removes the host's `lookupStats:` rows. The local-only `sharing` key holds
 `{ host: { enabled, port, network } | null, client: { address } | null }` and
 neither it nor `sharingLocalState` is part of backups. For an overlay client,
 activation/scanning, source highlighting and popup geometry are composed from
-the kept local options. Its private `sharingOptionsVersion` stores the host
+the kept local options; a popup geometry setting the overlay never changed
+keeps the host's value. Its private `sharingOptionsVersion` stores the host
 revision and an offset for one increasing live revision; it is also excluded
 from backups. Local-only writes commit the live and kept options together,
 including while disconnected. Shared writes translate the CAS revision; mixed
@@ -4691,6 +4691,7 @@ and in-flight dictionary commits when leaving Settings.
 | `hd_custom_append` | Append one validated popup Note entry to the latest queued source and compile it |
 | `hd_lookup_stats_record`, `hd_lookup_stats_read`, `hd_lookup_stats_reset`, `hd_lookup_stats_cleanup` | Record or read one term/reading count in the serialized storage queue; from Settings, start a new empty history generation (refused while linked); after a restore, remove rows outside the current generation |
 | `hd_backup_read`, `hd_backup_export`, `hd_backup_prepare`, `hd_backup_restore`, `hd_backup_cancel` | Read the complete manual payload, export it, stage and confirm a complete replacement, or discard staged roots |
+| `hd_collection_export` | Write every imported dictionary as one [Yomitan dictionary collection](yomitan-collection.md); lookups run between its engine turns, other changes wait |
 | `hd_backup_auto_list`, `hd_backup_auto_get`, `hd_backup_auto_roots`, `hd_backup_auto_prepare`, `hd_backup_auto_cleanup` | List independently valid retained records, fetch one for the engine, protect every retained record's immutable roots, validate one in place for restore, or reconcile deferred generation cleanup |
 | `hd_updates_schedule` | Save the one global update interval and reconcile its Chrome alarm |
 | `hd_updates_check` | Check the optional `dictionaryIds` array (all managed indexes when omitted) and persist per-package availability without downloading |

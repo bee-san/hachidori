@@ -237,7 +237,7 @@
         >
           <div class="card-head">
             <h1 id="import-heading" tabindex="-1">Add dictionaries</h1>
-            <p class="hint">Yomitan ZIP files and MDX dictionaries, stored on this device.</p>
+            <p class="hint">Yomitan ZIP files, Yomitan dictionary collections and MDX dictionaries, stored on this device.</p>
           </div>
           <p class="field-hint sharing-linked-notice" id="sharing-import-notice" hidden>Dictionaries live on the linked Hachidori: ZIP files you import here are sent to it and installed there.</p>
           <div
@@ -251,7 +251,7 @@
                 <input
                   id="import-file"
                   type="file"
-                  accept=".zip,application/zip,.mdx,.mdd"
+                  accept=".zip,application/zip,.json,application/json,.mdx,.mdd"
                   multiple
                 />
               </label>
@@ -263,7 +263,7 @@
               ></output>
             </div>
             <p class="import-drop-hint" id="import-drop-hint">
-              Or drag and drop Yomitan ZIP files, or an MDX dictionary with its MDD files, here.
+              Or drag and drop Yomitan ZIP files, a Yomitan dictionary collection (.json), or an MDX dictionary with its MDD files, here.
             </p>
           </div>
           <div id="import-progress"></div>
@@ -1075,11 +1075,6 @@
                   <span>Show pitch accent graph</span>
                   <input id="opt-pitch-graph" type="checkbox" />
                 </label>
-                <label class="lookup-enable" data-design-setting="pitchAccentLongEi" data-requires="pitchAccent">
-                  <span>Show <span lang="ja">えい</span> as a long vowel</span>
-                  <input id="opt-pitch-long-ei" type="checkbox" aria-describedby="opt-pitch-long-ei-hint" />
-                </label>
-                <p class="field-hint" id="opt-pitch-long-ei-hint" data-design-setting="pitchAccentLongEi" data-requires="pitchAccent">Writes <span lang="ja">せんせい</span> as <span lang="ja">せんせー</span> in the pitch accent text, the way it is usually said. The reading beside the word stays <span lang="ja">せんせい</span>.</p>
                 <label class="lookup-enable" data-design-setting="deduplicatePitchAccents" data-requires="pitchAccent">
                   <span>Hide repeated pitch accents</span>
                   <input id="opt-pitch-dedupe" type="checkbox" aria-describedby="opt-pitch-dedupe-hint" />
@@ -1467,7 +1462,7 @@
             <p class="hint">Use one Hachidori from all your browsers, on this computer and on your other computers. Anki carries the connection.</p>
           </div>
           <output id="sharing-status" class="operational-status" aria-live="polite" aria-atomic="true"></output>
-          <p id="sharing-overlay-preferences" class="section-note" hidden>Lookup activation, source highlighting and popup size/layout are saved locally for this overlay while linked. Other settings are saved on the shared Hachidori.</p>
+          <p id="sharing-overlay-preferences" class="section-note" hidden>Lookup activation and source highlighting are saved locally for this overlay while linked. Popup size and layout follow the shared Hachidori until you change them here. Other settings are saved on the shared Hachidori.</p>
           <fieldset class="lookup-group" id="sharing-host">
             <legend>Share this Hachidori</legend>
             <p class="field-hint">Your other browsers then use this Hachidori’s dictionaries, personal entries, lookup counts and settings instead of their own. Anki carries the connection: install the Hachidori Relay add-on once and keep Anki open.</p>
@@ -1540,6 +1535,13 @@
                 <button id="settings-export" class="ghost" type="button">Export settings</button>
                 <label class="file-button"><span>Import settings</span><input id="settings-file" type="file" accept=".json,application/json"></label>
               </div>
+            </div>
+            <div class="setting-row">
+              <div class="setting-text">
+                <h2>Yomitan dictionary collection</h2>
+                <p class="field-hint">Saves every imported dictionary, without your personal dictionary or settings, as one file for Yomitan’s Import Dictionary Collection. Yomitan replaces its own dictionaries with it. The file can be many times larger than a backup. To bring in a collection from Yomitan, choose its file in <a href="#add-dictionaries">Add dictionaries</a>.</p>
+              </div>
+              <button id="collection-export" class="ghost" type="button">Export collection</button>
             </div>
           </div>
           <fieldset id="automatic-backups" class="lookup-group">

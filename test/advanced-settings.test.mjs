@@ -127,9 +127,9 @@ test("the Script Store is part of Advanced → User scripts, with no switch or t
   assert.equal(el("script-store-list").querySelector('[data-action="install"]').textContent, "Install");
 });
 
-test("the import picker takes Yomitan ZIPs and MDX dictionaries without a switch", t => {
+test("the import picker takes Yomitan ZIPs, collections and MDX dictionaries without a switch", t => {
   const { el } = fixture(t);
-  assert.equal(el("import-file").accept, ".zip,application/zip,.mdx,.mdd");
+  assert.equal(el("import-file").accept, ".zip,application/zip,.json,application/json,.mdx,.mdd");
   assert.equal(el("import-file-label").textContent, "Choose dictionary files");
   assert.match(el("import-drop-hint").textContent, /MDX dictionary with its MDD files/u);
   assert.equal(el("opt-experimental-mdxImport"), null);

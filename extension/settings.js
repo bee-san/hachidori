@@ -144,7 +144,6 @@ const METADATA_FIELDS = [
   { key: "showPitchAccentText", id: "opt-pitch-text" },
   { key: "showPitchAccentPosition", id: "opt-pitch-position" },
   { key: "showPitchAccentGraph", id: "opt-pitch-graph" },
-  { key: "pitchAccentLongEi", id: "opt-pitch-long-ei" },
   { key: "deduplicatePitchAccents", id: "opt-pitch-dedupe" },
   { key: "hidePopupGrammarTags", id: "opt-grammar-tags", inverted: true },
 ];
@@ -1184,7 +1183,7 @@ function updateBackupSettings() {
   backupController ??= createBackupSettingsController({
     document, send,
     download: typeof chrome.downloads?.download === "function"
-      ? () => send("hd_backup_download", {}, WORKER_TARGET) : null,
+      ? format => send("hd_backup_download", { format }, WORKER_TARGET) : null,
     browserName: isFirefox(chrome) ? "Firefox" : "Chrome",
     listAutomatic: () => send("hd_backup_auto_list", {}, WORKER_TARGET),
     trackPreparation: trackBackupPreparation,

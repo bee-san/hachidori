@@ -26,7 +26,7 @@ import {
 import { applyToEveryProfile, singleProfileShape } from "./profile-state.js";
 import { sameJsonValue } from "./json-value.js";
 import { OVERLAY_MODE } from "./overlay-mode.js";
-import { OVERLAY_LOCAL_OPTION_KEYS, withOverlayLookupDefault } from "./setup-state.js";
+import { OVERLAY_LAYOUT_OPTION_KEYS, OVERLAY_LOCAL_OPTION_KEYS, withOverlayLookupDefault } from "./setup-state.js";
 import {
   ANKI_TEMPLATE_CONFIG_KEYS, normaliseOptions, projectStoredOptions, validateOptionsPatch, WORD_STATUS_OVERRIDES_KEY,
   TARGET, WORKER_TARGET, DICTIONARY_STATE_KEY, OPTIONS_KEY, UPDATE_SETTINGS_KEY, engineSender, writeLocalState, relay,
@@ -368,10 +368,15 @@ function stateStore(sender) {
 }
 
 // The overlay's local keys stay one value per overlay, laid over every
-// profile of a shared record with profiles (docs/languages.md 17.5).
+// profile of a shared record with profiles (docs/languages.md 17.5). Stored
+// options are sparse, so a layout key missing from the local record was never
+// changed here and keeps the host's value.
 function composeOverlayOptions(shared, local, revision) {
   const preferences = normaliseOptions(withOverlayLookupDefault(local));
-  const localValues = Object.fromEntries(OVERLAY_LOCAL_OPTION_KEYS.map(key => [key, preferences[key]]));
+  const chosen = projectStoredOptions(local);
+  const localValues = Object.fromEntries(OVERLAY_LOCAL_OPTION_KEYS
+    .filter(key => Object.hasOwn(chosen, key) || !OVERLAY_LAYOUT_OPTION_KEYS.includes(key))
+    .map(key => [key, preferences[key]]));
   if (hasProfiles(shared)) return { ...applyToEveryProfile(shared, localValues), revision };
   return { ...projectStoredOptions(shared), ...localValues, revision };
 }
