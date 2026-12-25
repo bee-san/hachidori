@@ -3790,7 +3790,8 @@
         pendingScrollRestoration = () => {
           // Back's fresh render reset scroll to zero. Reading it earlier,
           // while the panel is empty, would force an unnecessary layout.
-          if (isCurrent() && contentScroll.scrollTop === 0) contentScroll.scrollTop = savedScrollTop;
+          // A keybind's smooth scroll may not have moved yet: assigning would end it.
+          if (isCurrent() && scrollTarget === null && contentScroll.scrollTop === 0) contentScroll.scrollTop = savedScrollTop;
         };
         scheduleMasonry();
       }
