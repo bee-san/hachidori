@@ -60,6 +60,12 @@ export const OVERLAY_LOCAL_OPTION_KEYS = Object.freeze([
   "sourceHighlightEnabled", "popupWidthPx", "popupHeightPx", "popupScalePercent", "popupColumns", "popupToolbarPosition", "popupNestingMaxDepth",
 ]);
 
+// Of those, the popup's layout follows the shared Hachidori until the overlay
+// changes it (#839).
+export const OVERLAY_LAYOUT_OPTION_KEYS = Object.freeze([
+  "popupWidthPx", "popupHeightPx", "popupScalePercent", "popupColumns", "popupToolbarPosition", "popupNestingMaxDepth",
+]);
+
 // What mining may use in this host, whatever the stored options say. The
 // returned projection never changes the saved cross-browser configuration.
 export function capabilityAnkiOptions(options, {

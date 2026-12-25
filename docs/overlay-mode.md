@@ -121,6 +121,10 @@ the preferences for its own reading surface:
 | Source highlight | Highlight the word on the page |
 | Popup layout | Width, height, scale, columns, headword and toolbar position, and nesting depth |
 
+Each popup layout setting follows the host until it is changed in the overlay,
+so an overlay first shows the popup size and headword position of the browser
+it links to. From then on that setting is the overlay's own.
+
 These edits work while the host is disconnected and persist through host
 updates, worker/browser restarts and Unlink. Other settings, including the
 theme and dictionary choices, still update the shared Hachidori. Sharing

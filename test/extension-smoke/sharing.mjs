@@ -1558,6 +1558,27 @@ async function sharingTransitionStage() {
         && !pending.storage.raw.has("sharingLocalState"), JSON.stringify({ replies, status }));
   } finally { pending.dispose(); }
 
+  const layout = await fixture({ overlayMode: true });
+  try {
+    await layout.finishLinks([layout.link()]);
+    const current = () => layout.storage.raw.get("options");
+    const hostOptions = (revision, popupScalePercent, popupToolbarPosition) => layout.sockets.at(-1).receive({
+      kind: "storage", changes: { options: { ...layout.hello.snapshot.options, revision, popupScalePercent, popupToolbarPosition } } });
+    hostOptions(11, 125, "top");
+    await until(() => current().popupToolbarPosition === "top");
+    const followed = structuredClone(current());
+    const changed = await layout.send("hd_options_write",
+      { baseRevision: followed.revision, options: { popupScalePercent: 90 } }, "hoshidicts-worker");
+    hostOptions(12, 150, "bottom");
+    await until(() => current().popupToolbarPosition === "bottom");
+    check("a linked overlay follows the host's popup layout until it changes a setting itself",
+      followed.popupScalePercent === 125 && followed.popupWidthPx === 420
+        && changed.ok && current().popupScalePercent === 90
+        && layout.storage.raw.get("sharingLocalState").options.popupScalePercent === 90
+        && !Object.hasOwn(layout.storage.raw.get("sharingLocalState").options, "popupToolbarPosition"),
+      JSON.stringify({ followed, changed, current: current() }));
+  } finally { layout.dispose(); }
+
   const overlay = await fixture({ overlayMode: true });
   let restarted;
   let legacy;
