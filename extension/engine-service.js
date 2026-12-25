@@ -281,12 +281,23 @@ function languageLookupOptions(message) {
   };
 }
 
-function lookupArguments(message) {
+// A dictionary kept for clicked kanji (`kanjiClickOnly`) is left out of word
+// lookups and segments, its frequencies and pitches included. Clicks ask
+// through hd_lookup_dictionary and hd_kanji, which still read it. While no
+// loaded package is kept, the request is today's: no key is added.
+function wordLookupOptions(message) {
+  const options = languageLookupOptions(message);
+  if (!loadedPackages?.some((entry) => entry.kanjiClickOnly)) return options;
+  const read = loadedPackages.filter((entry) => !entry.kanjiClickOnly).map((entry) => entry.path);
+  return { ...options, dictionaries: options.dictionaries?.filter((path) => read.includes(path)) ?? read };
+}
+
+function lookupArguments(message, options = languageLookupOptions(message)) {
   return [
     boundedText(message.text, "lookup text", MAX_LOOKUP_TEXT_BYTES),
     clampInt(message.maxResults, 1, 256, DEFAULT_MAX_RESULTS),
     clampInt(message.scanLength, 1, 64, DEFAULT_SCAN_LENGTH),
-    lookupOptionsJson(message.options, languageLookupOptions(message)),
+    lookupOptionsJson(message.options, options),
   ];
 }
 
@@ -1774,6 +1785,7 @@ function trackLoaded(dictionaries, manifest = dictionaries) {
     title: text(dictionary.title),
     path: dictionary.path,
     kinds: packageKinds(dictionary),
+    kanjiClickOnly: dictionary.kanjiClickOnly === true,
     paged: loadsPaged(dictionary.path),
     indexPaged: engine.ccall("hdw_hash_index_paged", "number", ["string"], [dictionary.path]) === 1,
   }));
@@ -4281,7 +4293,7 @@ const HANDLERS = {
       "hdw_lookup",
       "string",
       ["string", "number", "number", "string"],
-      lookupArguments(message),
+      lookupArguments(message, wordLookupOptions(message)),
     );
     throwIfEngineFailed("hdw_lookup");
     const reply = withDefinitionTags(firstResults(withoutPersonalDictionary(
@@ -4301,7 +4313,7 @@ const HANDLERS = {
     // (withoutPersonalDictionary), so the split leaves its words out as well.
     const options = lookupOptionsJson(message.options, {
       ...(message.options?.personalDictionary === false ? { excludedDictionary: personalTitle(message) } : {}),
-      ...languageLookupOptions(message),
+      ...wordLookupOptions(message),
     });
     // Every chunk is checked before the first engine turn. A lone surrogate (a
     // pair split across two text nodes) becomes U+FFFD, one code unit for one,

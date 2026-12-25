@@ -216,6 +216,39 @@ describe("clicked kanji", () => {
       JSON.stringify({ reenabled, selection, restored }),
     );
     await popup.click(".gsm-hoshidicts-kanji-back");
+  });
+
+  step("a dictionary only for clicked kanji", async () => {
+    // Its row's Details hold the switch; the stored package says when it is saved.
+    const setOnly = async (only) => {
+      await showSettingsSection(page, "dictionaries");
+      await page.evaluate((id) => document.querySelector(`.dict-row[data-dictionary-id="${id}"] .dict-kanji-click-only`).click(),
+        GENERIC_KANJI_ID);
+      await page.waitForFunction(async (id, wanted) => {
+        const { dictionaryState } = await chrome.storage.local.get("dictionaryState");
+        return (dictionaryState.dictionaries.find((entry) => entry.id === id).kanjiClickOnly === true) === wanted;
+      }, { timeout: 15_000, polling: 100 }, GENERIC_KANJI_ID, only);
+      await tab.keyboard.press("Escape");
+      await popup.waitForHidden();
+      return hover("#duplicate");
+    };
+    // The dictionary's own 食食 entry is what a hover finds in it.
+    const entry = "duplicate-kanji focus fixture";
+    const shows = () => popup.waitForVisible(5000, (state) => !state.hasBack && state.text.includes(entry));
+    const before = await shows();
+    const hovered = await setOnly(true);
+    await popup.click(".gsm-hoshidicts-kanji-link");
+    await popupRoot(tab).waitFor((root, glossary) => root.textContent.includes(glossary), {}, GENERIC_KANJI_GLOSSARY);
+    const clicked = await popup.state();
+    await popup.click(".gsm-hoshidicts-kanji-back");
+    await setOnly(false);
+    const restored = await shows();
+    check(
+      "a dictionary only for clicked kanji is left out of a hover and still answers a click",
+      before !== null && hovered !== null && !hovered.text.includes(entry)
+        && clicked?.hasBack === true && restored !== null,
+      JSON.stringify({ before, hovered, clicked, restored }),
+    );
     await setDictionaryEnabledInSettings(page, GENERIC_KANJI_TITLE, false);
     await hover("#duplicate");
   });

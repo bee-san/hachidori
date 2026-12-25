@@ -1003,7 +1003,7 @@
                   <label class="field" data-design-setting="kanjiClickDictionary" data-requires="characterView">
                     <span class="field-label" data-character-label>Clicked-kanji dictionary</span>
                     <select id="opt-kanji-dictionary"></select>
-                    <span class="field-hint" data-character-label>Term dictionaries also work when they contain a single-kanji entry. A group shows each of its dictionaries with an entry as its own tab, in group order.</span>
+                    <span class="field-hint" data-character-label>Term dictionaries also work when they contain a single-kanji entry. A group shows each of its dictionaries with an entry as its own tab, in group order. To use a dictionary for clicked kanji only, turn that on in its Details under <a href="#dictionaries">Dictionaries</a>.</span>
                   </label>
                 </div>
               </fieldset>
@@ -1840,6 +1840,7 @@
           <span class="dict-canonical"></span>
           <div class="dict-badges" aria-label="Dictionary entry counts"></div>
           <span class="dict-pinned" hidden>Always enabled · first</span>
+          <span class="dict-kanji-click-note" hidden><span class="dict-kanji-click-state"></span> <a href="#design" hidden>Choose the clicked-kanji dictionary in Design</a></span>
           <span class="dict-update-status"></span>
         </div>
         <div class="dict-quick-actions">
@@ -1870,6 +1871,13 @@
                 </select>
               </label>
               <span class="dict-next-check"></span>
+            </div>
+            <div class="dict-kanji-click" data-requires="characterView">
+              <label>
+                <input type="checkbox" class="dict-kanji-click-only" />
+                <span class="cell-label">Only show for clicked kanji</span>
+              </label>
+              <span class="dict-kanji-click-hint"></span>
             </div>
             <label class="dict-alias">
               <span class="cell-label">Display name</span>

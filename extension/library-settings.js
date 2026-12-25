@@ -16,7 +16,7 @@ import {
 } from "./custom-dictionary.js";
 import {
   backingUp, characterViewName, dictionaryGroupController, editedProfile, element, languageName, listOf, memorySettings,
-  nameDrafts, numberFormat, profileFields, profileLanguageName, readStoredRecords, storedOptionsRecord,
+  nameDrafts, numberFormat, options, profileFields, profileLanguageName, readStoredRecords, storedOptionsRecord,
   refreshMemorySettings, refreshStatus, renderEngineStatus, scheduleStatusPoll, send, setSectionStatus,
   setStatus, sharingLinkedAddress, TARGET, WORKER_TARGET,
 } from "./settings.js";
@@ -32,7 +32,8 @@ import {
 import { normaliseKanjiClickOption, renderOptions } from "./option-settings.js";
 
 const { allPackages, hasDictionaryProfiles, hasProfiles: optionsHaveProfiles,
-  languagesEnabled: optionsLanguagesEnabled, profiles: optionProfiles, projectDictionaryState } = globalThis.HDReaderOptions;
+  languagesEnabled: optionsLanguagesEnabled, profiles: optionProfiles, projectDictionaryState,
+  resolveKanjiDictionary } = globalThis.HDReaderOptions;
 
 let dictionaryState = { schemaVersion: 1, revision: -1, dictionaries: [], groups: [] }; // NOSONAR: shared with the other Settings modules
 // The state as stored: with profiles, the whole schema-2 record, of which
@@ -357,6 +358,7 @@ function focusedManagementControl() {
       "dict-details-toggle",
       "dict-display-name",
       "dict-enabled",
+      "dict-kanji-click-only",
       "dict-up",
       "dict-down",
       "dict-position-input",
@@ -507,6 +509,59 @@ function bindDictionaryEnabled(row, entry) {
   });
 }
 
+// Only show for clicked kanji: the package answers clicks alone, in every
+// profile (docs/architecture.md, "Clicked-kanji navigation and Back").
+function bindDictionaryKanjiClickOnly(row, entry) {
+  const control = row.querySelector(".dict-kanji-click-only");
+  control.checked = entry.kanjiClickOnly === true;
+  control.addEventListener("change", () => {
+    const value = control.checked;
+    void commitDictionaries(updateDictionary(entry.id, ({ kanjiClickOnly, ...dictionary }) =>
+      (value ? { ...dictionary, kanjiClickOnly: true } : dictionary)), true);
+  });
+}
+
+function answersClickedKanji(entry) {
+  const source = resolveKanjiDictionary(options.kanjiClickDictionary, dictionaries, dictionaryState.groups);
+  // Automatic asks every native kanji dictionary.
+  if (source === null) return entry.kanjiCount > 0;
+  return (source.members ?? [source]).some(({ title }) => title === entry.title);
+}
+
+// The switch, for a package a click can open, and the row's note, which says
+// where to choose the package when no click would open it. The choice itself is
+// never changed from here. Both follow the edited profile's language and choice.
+function renderDictionaryKanjiClickOnly(row, entry) {
+  const characters = (characterViewName() ?? "Kanji").toLowerCase();
+  const only = entry.kanjiClickOnly === true;
+  const setting = row.querySelector(".dict-kanji-click");
+  setting.hidden = isManagedCustomDictionary(entry) || (entry.termCount === 0 && entry.kanjiCount === 0)
+    || (characterViewName() === null && !only);
+  const label = `Only show for clicked ${characters}`;
+  setting.querySelector(".cell-label").textContent = label;
+  setting.querySelector(".dict-kanji-click-only").setAttribute("aria-label", `${label}: ${entry.title}`);
+  setting.querySelector(".dict-kanji-click-hint").textContent =
+    `Leaves this dictionary out of ordinary lookups and opens it only for a clicked ${characters}.`
+    + (libraryHasProfiles() ? " Applies to every profile." : "");
+  const note = row.querySelector(".dict-kanji-click-note");
+  const unused = only && entry.enabled && !answersClickedKanji(entry);
+  note.hidden = !only;
+  note.classList.toggle("is-unused", unused);
+  note.querySelector(".dict-kanji-click-state").textContent = unused
+    ? `Only for clicked ${characters}, but not chosen for them, so it never shows.` : `Only for clicked ${characters}`;
+  const link = note.querySelector("a");
+  link.hidden = !unused;
+  link.textContent = `Choose the clicked-${characters} dictionary in Design`;
+}
+
+function renderKanjiClickOnlyRows() {
+  const entries = new Map(dictionaries.map((entry) => [entry.id, entry]));
+  for (const row of element("dict-list").children) {
+    const entry = entries.get(row.dataset.dictionaryId);
+    if (entry) renderDictionaryKanjiClickOnly(row, entry);
+  }
+}
+
 // The rank badge, up/down enablement, and position input all depend on where a
 // package sits in the list, so a reorder must refresh them. Everything here is
 // idempotent value-setting with no listeners, so it is also what a reused row
@@ -623,6 +678,8 @@ function renderDictionaryRow(template, entry, index) {
 
   bindDictionaryAlias(row, entry);
   bindDictionaryEnabled(row, entry);
+  bindDictionaryKanjiClickOnly(row, entry);
+  renderDictionaryKanjiClickOnly(row, entry);
   bindDictionaryOrder(row, entry, index);
 
   const remove = row.querySelector(".dict-remove");
@@ -1507,7 +1564,8 @@ export {
   adoptDictionaryState, attachGroupHandlers, attachLibraryHandlers, bindNameDraft, commitDictionaries,
   commitGroups, committing, dictionaries, dictionaryLabel, dictionaryState, handleDictionaryStateChange,
   libraryHasProfiles, moveListItem, moveToProfile, pendingDictionaryCommits, reloadDictionaries, removing,
-  renderChangedDictionaryState, renderDeferredAfterBlur, renderLibraryResetLabel, renderOtherLanguageDictionaries,
+  renderChangedDictionaryState, renderDeferredAfterBlur, renderKanjiClickOnlyRows, renderLibraryResetLabel,
+  renderOtherLanguageDictionaries,
   reprojectDictionaryState, setControlsDisabled,
   setPendingManagementFocus, settleDictionaryCommits, storedDictionaryState, stringValue, updateDictionary,
   updateItemById
