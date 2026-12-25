@@ -30,7 +30,8 @@ const UNKNOWN_SIZE = { width: 100, height: 100 };
 const text = new TextDecoder();
 
 // A hdw_rows_next row of each type as the row of its table. The engine keeps no
-// sequence numbers, and Yomitan reads a term without one as unsequenced.
+// sequence numbers, and Yomitan reads a term without one as unsequenced, so the
+// summary says so too: Yomitan offers only sequenced dictionaries as the main one.
 const ROW_VALUES = [
   ["terms", ([, expression, reading, definitionTags, rules, score, glossary, termTags]) =>
     ({ expression, reading, definitionTags, rules, score, glossary, termTags })],
@@ -129,7 +130,7 @@ function rowCounts(summaries) {
 }
 
 async function writeDictionary(writer, { title, summary: { tags = [], ...summary }, media, mediaType, rows }) {
-  await writer.rows("dictionaries", [summary]);
+  await writer.rows("dictionaries", [{ ...summary, sequenced: false }]);
   await writer.rows("tagMeta", tags.map(tag => ({ ...tag, dictionary: title })));
   const sizes = new Map();
   if (media !== null) {

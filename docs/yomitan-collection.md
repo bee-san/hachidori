@@ -23,9 +23,9 @@ schedules; a [backup](backup-format.md) keeps those. The file is uncompressed
 text with images in Base64, as Yomitan's is, so it is many times larger than a
 backup.
 
-The engine does not store term sequence numbers, so an exported term has none
-and Yomitan treats it as unsequenced: its **Group related terms** result mode
-cannot use an exported dictionary as the main dictionary. Images of types the
+The engine does not store term sequence numbers, so an exported dictionary is
+marked unsequenced: Yomitan's **Group related terms** result mode does not offer
+it as the main dictionary until Yomitan updates it or imports its original ZIP. Images of types the
 popup does not show (anything but AVIF, GIF, JPEG, PNG, SVG and WebP) are left
 out.
 

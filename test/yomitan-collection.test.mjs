@@ -105,7 +105,7 @@ test("an exported collection imports as the same dictionaries, wherever its read
     const plain = JSON.parse(JSON.stringify(before), (key, value) => (value?.type === "text" ? value.text : value));
     assert.deepEqual(after, plain);
     const facts = path => {
-      const { importDate, ...summary } = installed(path).summary;
+      const { importDate, sequenced, ...summary } = installed(path).summary;
       return summary;
     };
     assert.deepEqual(facts(copy), facts(paths[index]));
