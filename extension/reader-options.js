@@ -263,7 +263,6 @@
     showPitchAccentPosition: true,
     showPitchAccentGraph: false,
     // The pitch list writes an い after an え-row mora as ー (せんせー), #810.
-    pitchAccentLongEi: false,
     // A pitch accent an earlier pitch dictionary already shows is left out.
     deduplicatePitchAccents: true,
     // jp-mining-note's pitch accent group colours, off by default as there.
@@ -376,7 +375,7 @@
     "showFrequencyDictionaryNames",
     "compactFrequencyNumbers", "showPitchAccentFurigana", "pitchAccentFuriganaDictionary", "pitchAccentFuriganaStyle",
     "showPitchAccentBadge", "showPitchAccentDictionaryNames", "showPitchAccentText", "showPitchAccentPosition", "showPitchAccentGraph",
-    "pitchAccentLongEi", "deduplicatePitchAccents", "showPitchAccentColors", "hidePopupGrammarTags",
+    "deduplicatePitchAccents", "showPitchAccentColors", "hidePopupGrammarTags",
   ];
   const LEGACY_MODIFIERS = new Map([["none", "Shift"], ["shift", "Shift"], ["ctrl", "Control"], ["alt", "Alt"]]);
   const LOOKUP_MODES = ["hover", "activation", "activationSticky"];
@@ -1187,7 +1186,6 @@
     showPitchAccentText: { requires: "pitchAccent", neutral: false },
     showPitchAccentPosition: { requires: "pitchAccent", neutral: false },
     showPitchAccentGraph: { requires: "pitchAccent", neutral: false },
-    pitchAccentLongEi: { requires: "pitchAccent", neutral: false },
     deduplicatePitchAccents: { requires: "pitchAccent", neutral: false },
     showPitchAccentColors: { requires: "pitchAccent", neutral: false },
     kanjiClickDictionary: { requires: "characterView", neutral: "" },

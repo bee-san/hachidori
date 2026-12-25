@@ -555,7 +555,6 @@ async function settingsFrequencyStage() {
       ["opt-pitch-text", "showPitchAccentText", true],
       ["opt-pitch-position", "showPitchAccentPosition", true],
       ["opt-pitch-graph", "showPitchAccentGraph", false],
-      ["opt-pitch-long-ei", "pitchAccentLongEi", false],
       ["opt-pitch-dedupe", "deduplicatePitchAccents", true],
       ["opt-pitch-furigana", "showPitchAccentFurigana", true],
       ["opt-pitch-colors", "showPitchAccentColors", false],
