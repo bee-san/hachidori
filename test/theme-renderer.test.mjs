@@ -83,6 +83,7 @@ test("Nazeka builds text directly, binds core actions, and never constructs Defa
     let scrolled;
     view.scrollElement.scrollTo = value => { scrolled = value; };
     view.scrollElement.getBoundingClientRect = () => ({ top: 0, bottom: 100 });
+    Object.defineProperty(view.scrollElement, "scrollHeight", { value: 1000 });
     entries.forEach((entry, index) => {
       entry.querySelector(".nazeka-sense").getBoundingClientRect = () => ({ top: index * 100, bottom: index * 100 + 50 });
     });

@@ -1646,7 +1646,10 @@ not drop after its last mora, so 月雪花 is `LH.LH.LH`, いの一番 `HL.LHLL`
 Shinmeikai do (`[2]-[2]-[2]`, `[1]-[2]`, `[0]-[0]`); a phrase boundary draws
 no downstep hook unless its phrase drops, the graph starts a new line at each
 phrase, and the first mora of each later phrase carries
-`data-accent-phrase-start`. A pattern with neither mark reads as before, and a
+`data-accent-phrase-start`. The pitch text writes `・` before that mora, as
+NHK does (はん・えいきゅうてき, #840), in a
+`span.pronunciation-accent-phrase-separator` that is not a mora; the headword's
+reading, labels and Anki fields keep the plain reading. A pattern with neither mark reads as before, and a
 pattern of more than one phrase has no group. A string position may also end
 in the word's actual pronunciation (#810): kana after a space, following
 either a pattern or a downstep number, so 症候群 しょうこうぐん is
@@ -4384,7 +4387,10 @@ More custom buttons: action and script buttons, icons and Anki buttons' marker
 substitutions in settings writes, and a `buttonId` beside the Template in
 mining requests. A client without it that has v2 saves its custom buttons
 without removing the host's action and script buttons or the icons and
-substitutions of the buttons it keeps.
+substitutions of the buttons it keeps. A host advertising
+`linked-preflight-batch-v1` answers a linked popup's `hd_anki_preflight_batch`
+as one batch, so a linked popup asks AnkiConnect no more than a local one; a
+reading browser sends an older host one `hd_anki_preflight` per result.
 
 `extension/sharing-host.js` owns the host socket, retries with the capture
 host's backoff while the worker lives, and keeps a one-minute

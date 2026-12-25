@@ -25,6 +25,10 @@ export const LINKED_ANKI_CAPABILITY = "linked-anki-v2";
 // host keeps those buttons when a reading browser without it saves its list.
 export const LINKED_BUTTONS_CAPABILITY = "linked-buttons-v1";
 export const LINKED_BUTTONS_UNSUPPORTED = "Update the linked Hachidori to use this button.";
+// A host that answers a popup's preflight batch as one request, sharing one
+// duplicate lookup and one Anki add check between its entries as a local popup
+// does. A reading browser sends an older host single preflights instead.
+export const LINKED_PREFLIGHT_BATCH_CAPABILITY = "linked-preflight-batch-v1";
 export const SHARING_CAPABILITIES = Object.freeze([
   LEGACY_LINKED_ANKI_CAPABILITY,
   LINKED_ANKI_CAPABILITY,
@@ -50,8 +54,8 @@ const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 const ADDRESS_HINT = "Enter the address shown under Sharing on the other computer, like 100.101.102.103.";
 
 export const LINKED_ANKI_REQUESTS = new Set([
-  "hd_anki_status", "hd_anki_view", "hd_anki_preflight", "hd_anki_submit", "hd_anki_browse", "hd_anki_maturity",
-  "hd_anki_word_status",
+  "hd_anki_status", "hd_anki_view", "hd_anki_preflight", "hd_anki_preflight_batch", "hd_anki_submit", "hd_anki_browse",
+  "hd_anki_maturity", "hd_anki_word_status",
 ]);
 
 // A host whose records have profiles advertises this in its hello, and a
@@ -224,6 +228,11 @@ function selectedTemplateId(value) {
   return selected;
 }
 
+function miningRequest(value) {
+  const request = selectedFields(value, MINING_REQUEST_FIELDS);
+  return Object.assign(request, selectedTemplateId(request));
+}
+
 // The profile a linked request is for (docs/languages.md 5.4, 17.3 item 5):
 // a request without one means the Japanese profile on the host.
 function selectedProfileId(value) {
@@ -266,8 +275,11 @@ export function allowLinkedAnkiRequest(message) {
     Object.assign(request, selectedTemplateId(request));
     return { ...base, request };
   }
-  const request = selectedFields(message.request, MINING_REQUEST_FIELDS);
-  Object.assign(request, selectedTemplateId(request));
+  if (message.type === "hd_anki_preflight_batch") {
+    if (!Array.isArray(message.requests)) throw new Error("malformed linked Anki request");
+    return { ...base, requests: message.requests.map(miningRequest) };
+  }
+  const request = miningRequest(message.request);
   return message.type === "hd_anki_submit"
     ? { ...base, request, clientMedia: message.clientMedia }
     : { ...base, request };

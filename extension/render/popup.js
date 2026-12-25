@@ -32,9 +32,11 @@
 
   // Start at the leading visible card, not the largest visible definition.
   // A retained target keeps short cards navigable when scrolling is clamped.
-  function findDifferentDictionary(entries, index, sign, scroll, cardsOf, dictionaryOf, current = null) {
+  // `scrollTop` is where the scroller rests, or is heading during a smooth scroll.
+  function findDifferentDictionary(entries, index, sign, scroll, cardsOf, dictionaryOf, current = null,
+    scrollTop = scroll.scrollTop) {
     let visible = null;
-    if (current && current.scrollTop === scroll.scrollTop && entries.includes(current.entry)
+    if (current && Math.abs(current.scrollTop - scrollTop) < 1 && entries.includes(current.entry)
         && cardsOf(current.entry).includes(current.target)) {
       index = entries.indexOf(current.entry);
       visible = current.target;
@@ -2753,6 +2755,10 @@
     // scroll puts another entry in the pinned header (renderResultPanel).
     let currentEntry = null;
     let dictionaryNavigation = null;
+    // The clamped destination of a running smooth navigation scroll: repeated
+    // keybinds step on from it, and the pinned header must not move the
+    // current entry to each one the animation passes.
+    let scrollTarget = null;
     let shownResult = null;
     const entryNodes = () => [...contentScroll.querySelectorAll(
       ":scope > .gsm-hoshidicts-tab-panel > .gsm-hoshidicts-entry, :scope > .gsm-hoshidicts-kanji-entry")];
@@ -2765,8 +2771,10 @@
       }
     });
     // Scroll events arrive at most once a frame; each reads two header edges.
-    const onContentScroll = () => shownResult?.update();
+    const onContentScroll = () => shownResult?.update({ navigated: scrollTarget !== null });
+    const onContentScrollEnd = () => { scrollTarget = null; };
     contentScroll.addEventListener("scroll", onContentScroll, { passive: true });
+    contentScroll.addEventListener("scrollend", onContentScrollEnd, { passive: true });
 
     function currentEntryIndex(nodes = entryNodes()) {
       return Math.max(0, nodes.indexOf(currentEntry));
@@ -2779,9 +2787,13 @@
       const header = target === currentEntry
         ? target.querySelector(":scope > .gsm-hoshidicts-entry-header") : null;
       const edge = header ? header.getBoundingClientRect().bottom : target.getBoundingClientRect().top;
-      const top = index === 0 && target === currentEntry ? 0
-        : (edge - contentScroll.getBoundingClientRect().top) * getCoordinateScale() + contentScroll.scrollTop;
-      contentScroll.scrollTo({ top, behavior: "instant" });
+      const top = index === 0 && target === currentEntry ? 0 : Math.max(0, Math.min(
+        contentScroll.scrollHeight - contentScroll.clientHeight,
+        (edge - contentScroll.getBoundingClientRect().top) * getCoordinateScale() + contentScroll.scrollTop));
+      // Animate like Yomitan unless the reader asked for reduced motion.
+      const smooth = windowRef.matchMedia?.("(prefers-reduced-motion: reduce)").matches === false;
+      scrollTarget = smooth && Math.abs(top - contentScroll.scrollTop) >= 1 ? top : null;
+      contentScroll.scrollTo({ top, behavior: smooth ? "smooth" : "instant" });
       shownResult?.update({ navigated: true });
       return true;
     }
@@ -2802,10 +2814,11 @@
       const dictionaryOf = card => card.querySelector(":scope > .gsm-hoshidicts-definitions > .definition-item")
         ?.dataset.dictionary ?? "";
       const search = entries => {
-        const found = findDifferentDictionary(entries, index, sign, contentScroll, cardsOf, dictionaryOf, dictionaryNavigation);
+        const found = findDifferentDictionary(entries, index, sign, contentScroll, cardsOf, dictionaryOf, dictionaryNavigation,
+          scrollTarget ?? contentScroll.scrollTop);
         if (!found) return false;
         scrollToEntry(entries, found.index, found.target);
-        dictionaryNavigation = { entry: entries[found.index], target: found.target, scrollTop: contentScroll.scrollTop };
+        dictionaryNavigation = { entry: entries[found.index], target: found.target, scrollTop: scrollTarget ?? contentScroll.scrollTop };
         return true;
       };
       return search(nodes) || (sign > 0 && expandEntries() && search(entryNodes()));
@@ -2967,6 +2980,7 @@
       pendingScrollRestoration = null;
       currentEntry = null;
       dictionaryNavigation = null;
+      scrollTarget = null;
       // A retained lookup toolbar must not keep another result's actions.
       shownResult?.release();
       shownResult = null;
@@ -3249,7 +3263,7 @@
         // pronunciation group. Frequency tags take none of their place (#607).
         for (const group of result.term.pitches) {
           const pitches = group.pitches.filter((pitch) => {
-            const key = JSON.stringify([group.dictionary, pitch.position, pitch.pattern]);
+            const key = JSON.stringify([group.dictionary, pitch.position, pitch.pattern, pitch.nasal, pitch.devoice]);
             if (seen.has(key)) return false;
             seen.add(key);
             return true;
@@ -4754,6 +4768,7 @@
         masonryObserver?.disconnect();
         windowRef.removeEventListener("resize", onWindowResize);
         contentScroll.removeEventListener("scroll", onContentScroll);
+        contentScroll.removeEventListener("scrollend", onContentScrollEnd);
         imagePreview.destroy();
         popup.removeEventListener("focusout", onPresentationFocusOut);
       },

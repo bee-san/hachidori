@@ -155,6 +155,28 @@ test("an accent-phrase pattern numbers each phrase and draws no drop at a phrase
   assert.equal(f.popup.querySelector(".gsm-hoshidicts-expression").dataset.pitchCategory, "heiban");
 });
 
+test("the pitch text writes ・ at each accent-phrase boundary without counting it as a mora (#840)", t => {
+  const f = fixture(t);
+  const render = (expression, reading, pattern) => f.render(result(expression, reading,
+    [pitch("NHK", entry(0, pattern))]), { showPitchAccentGraph: true })[0].querySelector(".pronunciation");
+  const text = node => node.querySelector(".pronunciation-text").textContent;
+  // 半永久的 ハン・エイキューテキ [1]-[0].
+  const han = render("半永久的", "はんえいきゅうてき", "HL.LHHHHH-");
+  assert.equal(text(han), "はん・えいきゅうてき");
+  assert.equal(han.querySelector(".pronunciation-accent-phrase-separator").nextElementSibling.dataset.position, "2");
+  assert.deepEqual(levels(han).slice(0, 3), ["は:high>low", "ん:low>low", "え:low>high"]);
+  assert.equal(han.querySelectorAll(".pronunciation-graph-dot, .pronunciation-graph-dot-downstep1").length, 8);
+  assert.equal(han.title, "NHK: はんえいきゅうてき [1]-[0]", "the label keeps the reading");
+  assert.equal(text(render("月雪花", "つきゆきはな", "LH.LH.LH")), "つき・ゆき・はな");
+  assert.equal(text(render("千載一遇", "せんざいいちぐう", "LHHH-.LHHH- センザイイチグー")), "センザイ・イチグー");
+  // One phrase has no boundary to mark.
+  assert.equal(text(render("橋", "はし", "LHL")), "はし");
+  // The headword's reading stays the reading, in the overline style too.
+  f.render(result("半永久的", "はんえいきゅうてき", [pitch("NHK", entry(0, "HL.LHHHHH-"))]),
+    { pitchAccentFuriganaStyle: "overline" });
+  assert.equal(f.popup.querySelector(".gsm-hoshidicts-pitch-reading").textContent, "はんえいきゅうてき");
+});
+
 test("a position followed by kana shows that pronunciation in the pitch list and keeps the reading (#810)", t => {
   const f = fixture(t);
   const render = (expression, reading, pattern, options) => f.render(result(expression, reading,
@@ -268,6 +290,16 @@ test("nasal and devoiced morae carry Yomitan's marks", t => {
   assert.ok(nasal.querySelector(".pronunciation-nasal-indicator"));
   assert.equal(devoiced.dataset.devoice, "true");
   assert.ok(devoiced.querySelector(".pronunciation-devoice-indicator"));
+});
+
+test("accents that differ only in nasal or devoiced morae are each shown (#841)", t => {
+  const f = fixture(t);
+  const pattern = "LHLLL ヒゴーホー";
+  const [group] = f.render(result("非合法", "ひごうほう", [pitch("NHK", entry(0, pattern), entry(0, pattern, [2]),
+    entry(0, pattern, [], [1]), entry(0, pattern))]));
+  const accents = [...group.querySelectorAll(".pronunciation")];
+  assert.deepEqual(accents.map(accent => [accent.dataset.nasalMoraPosition, accent.dataset.devoiceMoraPosition]),
+    [[undefined, undefined], ["2", undefined], [undefined, "1"]]);
 });
 
 test("aliases relabel the dictionary tag in place and the names switch hides it live", t => {

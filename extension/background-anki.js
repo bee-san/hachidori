@@ -10,6 +10,7 @@ import { cropOf } from "./background-video.js";
 import { YOUTUBE_PAGE_URL } from "./background-youtube.js";
 import {
   LINKED_ANKI_CAPABILITY, LINKED_ANKI_UNSUPPORTED, LINKED_BUTTONS_CAPABILITY, LINKED_BUTTONS_UNSUPPORTED,
+  LINKED_PREFLIGHT_BATCH_CAPABILITY,
 } from "./sharing-protocol.js";
 import { MINING_CAPABILITIES } from "./overlay-mode.js";
 import { capabilityAnkiOptions } from "./setup-state.js";
@@ -366,10 +367,17 @@ async function forwardLinkedAnki(message) {
   }
 }
 
-// The sharing protocol carries one preflight per request, so a linked browser
-// forwards a popup batch to its host as single preflights, sent together and
-// told apart by their sharing frames, and a host without batches keeps
-// answering. Each entry becomes what the reader made of that single reply.
+// Netflix, YouTube and Crunchyroll media stay with the reading browser's own
+// Anki connection, so a linked request from any of them is told it gets none.
+function linkedSiteEntry(request, entry) {
+  const site = ["netflix", "youtube", "crunchyroll"]
+    .find(field => request?.[field] !== null && typeof request?.[field] === "object");
+  return site === undefined ? entry : { ...entry, [`${site}Linked`]: true };
+}
+
+// A host without batches is sent the popup's preflights as single requests,
+// sent together and told apart by their sharing frames. Each entry becomes
+// what the reader made of that single reply.
 async function linkedPreflight(message, request) {
   const single = { target: message.target, type: "hd_anki_preflight", requestId: message.requestId, request,
     // The batch names its profile; each single preflight names it too.
@@ -379,17 +387,41 @@ async function linkedPreflight(message, request) {
     return { state: "error", canAdd: false, error: `unexpected reply for ${single.type}` };
   }
   if (reply.ok !== true) return { state: "error", canAdd: false, error: reply.error || `${single.type} failed` };
-  const entry = Object.fromEntries(Object.entries(reply).filter(([key]) => !["type", "requestId", "ok"].includes(key)));
-  // Netflix, YouTube and Crunchyroll media stay with the reading browser's own
-  // Anki connection, so a linked request from any of them is told it gets none.
-  const site = ["netflix", "youtube", "crunchyroll"]
-    .find(field => request?.[field] !== null && typeof request?.[field] === "object");
-  return site === undefined ? entry : { ...entry, [`${site}Linked`]: true };
+  return linkedSiteEntry(request, Object.fromEntries(Object.entries(reply)
+    .filter(([key]) => !["type", "requestId", "ok"].includes(key))));
 }
 
+// One entry of a host's batch reply, checked as a single reply is: a planned
+// browser-speech recording must be possible in this browser.
+async function linkedBatchEntry(request, entry) {
+  if (entry.state === "error") return entry;
+  if (entry.clientSpeech) {
+    try {
+      await getAnkiMining().preflightClientSpeech({ ...request, clientSpeech: entry.clientSpeech });
+    } catch (error) {
+      return { state: "error", canAdd: false, error: describeErrorOrJson(error) };
+    }
+  }
+  return linkedSiteEntry(request, entry);
+}
+
+// A host with batches answers the popup in one request, so a linked popup asks
+// AnkiConnect no more than a local one does (#839).
 async function linkedPreflightBatch(message) {
+  if (!getSharingClient().status().host?.capabilities.includes(LINKED_PREFLIGHT_BATCH_CAPABILITY)) {
+    return workerReply(message, {
+      replies: await Promise.all(message.requests.map(request => linkedPreflight(message, request))),
+    });
+  }
+  let reply;
+  try {
+    reply = await getSharingClient().forward(message, { capability: LINKED_PREFLIGHT_BATCH_CAPABILITY });
+  } catch (error) {
+    return failureReply(message, error);
+  }
+  if (reply?.ok !== true) return reply;
   return workerReply(message, {
-    replies: await Promise.all(message.requests.map(request => linkedPreflight(message, request))),
+    replies: await Promise.all(reply.replies.map((entry, index) => linkedBatchEntry(message.requests[index], entry))),
   });
 }
 
@@ -482,6 +514,15 @@ function withAnkiProfile(message) {
   };
 }
 
+// A popup's readiness in one request. A linked browser's entries are bound to
+// this host's Anki configuration, as its single preflights are.
+async function preflightBatch(service, message, linkedClient) {
+  const replies = linkedClient
+    ? await service.preflightManyClient(message.requests.map(hostLinkedAnkiRequest))
+    : await service.preflightMany(message.requests);
+  return { replies };
+}
+
 function answerAnkiRequest(message, sender, linkedClient = false) {
   return Promise.resolve().then(async () => {
     message = withAnkiProfile(message);
@@ -511,7 +552,7 @@ function answerAnkiRequest(message, sender, linkedClient = false) {
       return service.browse(hostLinkedAnkiRequest(message.request));
     }
     if (message.type === "hd_anki_status") return singleProfileStatus(message, await service.status(message.templateId));
-    if (message.type === "hd_anki_preflight_batch") return { replies: await service.preflightMany(message.requests) };
+    if (message.type === "hd_anki_preflight_batch") return preflightBatch(service, message, linkedClient);
     return service[ANKI_METHODS[message.type]](message.type === "hd_anki_browse"
       ? message.request ?? message.expression : message.request);
   }).then(result => workerReply(message, result), error => failureReply(message, error));

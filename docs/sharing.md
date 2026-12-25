@@ -170,7 +170,11 @@ After linking, the page reloads, and from then on:
   and marker substitutions, and mining with a button's substitutions, need a
   host advertising `linked-buttons-v1`; a v2 client's custom-button write
   keeps the host's buttons and fields it does not know
-  ([custom buttons](custom-buttons-and-templates.md#mining-and-ownership));
+  ([custom buttons](custom-buttons-and-templates.md#mining-and-ownership)).
+  A popup's Anki readiness checks reach a host advertising
+  `linked-preflight-batch-v1` as one batch, so a linked popup asks AnkiConnect
+  no more than a popup on the host does; an older host is sent one check per
+  result;
 - a mining screenshot and explicitly selected capture clip still come from the
   linked browser's page or capture session. Immediately before submission it
   sends the final JPEG bytes to the host, which validates and uploads

@@ -499,7 +499,15 @@
       mora1.dataset.position = `${index}`;
       mora1.dataset.pitch = isMoraPitchHigh(index, pitchPositions) ? "high" : "low";
       mora1.dataset.pitchNext = isNextMoraPitchHigh(index, pitchPositions) ? "high" : "low";
-      if (phraseStarts.has(index)) mora1.dataset.accentPhraseStart = "true";
+      if (phraseStarts.has(index)) {
+        mora1.dataset.accentPhraseStart = "true";
+        // ・ between accent phrases, as NHK writes ハン・エイキューテキ (#840).
+        // It is not a mora, so it has no position, level or line.
+        const separator = documentRef.createElement("span");
+        separator.className = "pronunciation-accent-phrase-separator";
+        separator.textContent = "・";
+        container.appendChild(separator);
+      }
 
       const characterNodes = [];
       for (const character of mora) {
@@ -1209,7 +1217,9 @@
     contour.title = [dictionary, `Pitch accent ${downstep}`].filter(Boolean).join(" · ");
     if (style === "overline") {
       contour.dataset.pitchStyle = "overline";
-      contour.append(...createPronunciationText(documentRef, morae.map((mora) => mora.text), positions, [], []).children);
+      // The morae alone: the headword's reading takes no accent-phrase ・.
+      contour.append(...createPronunciationText(documentRef, morae.map((mora) => mora.text), positions, [], [])
+        .querySelectorAll(".pronunciation-mora"));
       return contour;
     }
     for (const mora of morae) {
