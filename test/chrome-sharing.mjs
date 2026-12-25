@@ -574,7 +574,7 @@ async function checkOverlaySharing(hostPage) {
         id: "local-link", type: "link", label: "Local link", url: "https://local.example/%w",
       }] });
     await writeOptions(hostPage, { lookupMode: "activationSticky", activationKey: "Control", sourceHighlightEnabled: true,
-      popupWidthPx: 1000, popupTheme: "dracula",
+      popupWidthPx: 1000, popupScalePercent: 125, popupTheme: "dracula",
       customButtons: [{
         id: "host-link", type: "link", label: "Host link", url: "https://host.example/%w",
       }] });
@@ -663,7 +663,7 @@ async function checkOverlaySharing(hostPage) {
     await cdp.detach();
     check(LINKED_OVERLAY_CHECK,
       afterLink.lookupMode === "hover" && afterLink.sourceHighlightEnabled === false && afterLink.popupWidthPx === 440
-        && afterLink.popupTheme === "dracula"
+        && afterLink.popupTheme === "dracula" && afterLink.popupScalePercent === 125
         && afterLink.customButtons[0]?.id === "host-link" && afterLink.customLinks[0]?.label === "Host link"
         && sharedLookup.ok && notice
         && afterLocal.popupWidthPx === 480 && hostAfterLocal.popupWidthPx === 1000

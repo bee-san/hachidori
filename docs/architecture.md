@@ -4500,7 +4500,8 @@ removes the host's `lookupStats:` rows. The local-only `sharing` key holds
 `{ host: { enabled, port, network } | null, client: { address } | null }` and
 neither it nor `sharingLocalState` is part of backups. For an overlay client,
 activation/scanning, source highlighting and popup geometry are composed from
-the kept local options. Its private `sharingOptionsVersion` stores the host
+the kept local options; a popup geometry setting the overlay never changed
+keeps the host's value. Its private `sharingOptionsVersion` stores the host
 revision and an offset for one increasing live revision; it is also excluded
 from backups. Local-only writes commit the live and kept options together,
 including while disconnected. Shared writes translate the CAS revision; mixed
