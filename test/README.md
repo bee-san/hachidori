@@ -250,6 +250,7 @@ see [benchmark/README.md](../benchmark/README.md).
 | `toolbar` | The toolbar toggle and its revision conflicts; Search beside Settings and Reading's switch for it; the profile the tab's site is read with and "Use {name} on this site" (docs/profiles.md 10). |
 | `user-script-settings` | Advanced → User scripts' list and editor on settings.html's markup: a row's Update to once a check finds one, a name and JavaScript or CSS before Add script, the example a new script starts from and saves as none when unchanged, Edit and Cancel, the switch, the arrows and Delete's confirmation saving with focus kept on the row, Import files' .js and .css, and, with a stand-in code editor, nothing loaded before the editor opens, the textareas' text carried over, counts and syntax errors under each box, and the textareas kept when it cannot load. |
 | `word-highlights`, `word-status-overrides` | Word highlighting with jsdom and a fake engine (#520), and the Mark as known/Ignore record. |
+| `yomitan-collection` | A Yomitan dictionary collection (docs/yomitan-collection.md) through the real engine: the rows read back from packages, the database rows written, a round trip, and refused files. |
 | `yomitan-parity` | The renderer against Yomitan's own output at 67db60d (each card's dictionary tag at d3c54c1), written inline. |
 
 `anki_note_type_upstream_test.py` is the one Python test. The Anki note-type

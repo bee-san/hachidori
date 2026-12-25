@@ -1,6 +1,7 @@
 // Explicit complete backup/restore controls; the engine owns preparation tokens.
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { formatAutomaticBackupAge } from "./backup-automatic.js";
+import { exportedFile } from "./backup-downloads.js";
 import { downloadBlob } from "./blob-download.js";
 
 // A settings-only file (#793): the saved settings Settings edits, without
@@ -39,6 +40,7 @@ export function createBackupSettingsController({
 
   function render() {
     element("backup-export").disabled = busy;
+    element("collection-export").disabled = busy;
     element("settings-export").disabled = busy;
     element("settings-file").disabled = busy;
     element("backup-file").disabled = busy;
@@ -224,11 +226,12 @@ export function createBackupSettingsController({
     showPrepared(reply, label);
   }
 
-  element("backup-export").addEventListener("click", () => {
-    void run("Creating the backup archive…", async () => {
+  function exportFile(message, format) {
+    void run(message, async () => {
       if (!download) {
         await releaseExport();
-        const exported = await send("hd_backup_export");
+        const { type, filename } = exportedFile(format);
+        const exported = await send(type);
         if (!exported.ok) throw new Error(exported.error || "Could not create the backup.");
         exportedUrl = exported.blobUrl;
         let blob;
@@ -237,15 +240,19 @@ export function createBackupSettingsController({
         if (!response.ok) throw new Error("Could not read the backup archive.");
         blob = await response.blob();
         await releaseExport();
-        downloadBlob(document, blob, `hachidori-backup-${new Date().toISOString().slice(0, 10)}.zip`);
-        status("Save requested. Choose where to save the backup in your app’s save dialog.", "ready", true);
+        downloadBlob(document, blob, filename);
+        status("Save requested. Choose where to save the file in your app’s save dialog.", "ready", true);
         return;
       }
-      const reply = await download();
+      const reply = await download(format);
       if (!reply.ok) throw new Error(reply.error || "Could not create the backup.");
       status(reply.warning || `Download started. Check ${browserName}’s downloads for progress.`, reply.warning ? "" : "ready", true);
     });
-  });
+  }
+
+  element("backup-export").addEventListener("click", () => exportFile("Creating the backup archive…"));
+  element("collection-export").addEventListener("click", () =>
+    exportFile("Creating the Yomitan collection… A large library can take a few minutes.", "yomitan"));
 
   element("backup-file").addEventListener("change", () => {
     const file = element("backup-file").files?.[0];

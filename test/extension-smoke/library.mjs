@@ -274,7 +274,8 @@ async function settingsBatchCancelStage() {
 
 // A dropped batch groups each .mdx with the
 // .mdd files named after its stem into one hd_import carrying `resources`,
-// still imports ZIPs on their own, and reports an .mdd without its .mdx.
+// still imports ZIPs on their own, and reports an .mdd without its .mdx. The
+// dictionaries of a Yomitan collection take the place of its file (#833).
 async function settingsMdxImportStage() {
   const jsdom = await loadJsdom();
   if (jsdom === null) {
@@ -348,11 +349,17 @@ async function settingsMdxImportStage() {
     new window.File(["zip"], "plain.zip", { type: "application/zip" }),
     new window.File(["mdd1"], "Dict.1.mdd"),
     new window.File(["orphan"], "Other.mdd"),
+    new window.File(["collection"], "yomitan-dictionaries.json"),
+    new window.File(["settings"], "yomitan-settings.json"),
   ];
+  window.readYomitanCollection = async (file) => {
+    if (file.name === "yomitan-settings.json") throw new Error("This is not a Yomitan dictionary collection.");
+    return ["First", "Second"].map((title) => ({ title, archive: new window.Blob([title]) }));
+  };
   Object.defineProperty(input, "files", { configurable: true, value: files });
   input.dispatchEvent(new window.Event("change", { bubbles: true }));
   const batchDeadline = Date.now() + 2000;
-  while ((importRequests.length < 2 || input.disabled) && Date.now() < batchDeadline) {
+  while ((importRequests.length < 4 || input.disabled) && Date.now() < batchDeadline) {
     await new Promise((done) => window.setTimeout(done, 5));
   }
   const outcomes = [...window.document.querySelectorAll("#import-progress .setup-dictionary")].map((item) => ({
@@ -1417,8 +1424,8 @@ describe("Settings library", () => {
   test("Settings MDX import", async () => {
     const settingsMdx = await settingsMdxImportStage();
     check(
-      "settings groups an .mdx with its .mdd files into one resourced import and reports an orphan .mdd",
-      settingsMdx?.accept === ".zip,application/zip,.mdx,.mdd"
+      "settings groups an .mdx with its .mdd files, imports each dictionary of a collection and reports what it cannot import",
+      settingsMdx?.accept === ".zip,application/zip,.json,application/json,.mdx,.mdd"
         && settingsMdx.label === "Choose dictionary files"
         && JSON.stringify(settingsMdx.importRequests) === JSON.stringify([
           { fileName: "Dict.mdx", blobUrl: settingsMdx.createdUrls[0],
@@ -1426,15 +1433,19 @@ describe("Settings library", () => {
               { fileName: "Dict.1.mdd", blobUrl: settingsMdx.createdUrls[2] }],
             importDecision: "absent" },
           { fileName: "plain.zip", blobUrl: settingsMdx.createdUrls[3], resources: undefined, importDecision: "present" },
+          { fileName: "First.zip", blobUrl: settingsMdx.createdUrls[4], resources: undefined, importDecision: "present" },
+          { fileName: "Second.zip", blobUrl: settingsMdx.createdUrls[5], resources: undefined, importDecision: "present" },
         ])
-        && JSON.stringify(settingsMdx.identityReads) === JSON.stringify(["plain.zip"])
+        && JSON.stringify(settingsMdx.identityReads) === JSON.stringify(["plain.zip", "First.zip", "Second.zip"])
         && JSON.stringify([...settingsMdx.revokedUrls].sort()) === JSON.stringify([...settingsMdx.createdUrls].sort())
-        && settingsMdx.createdUrls.length === 4
+        && settingsMdx.createdUrls.length === 6
         && JSON.stringify(settingsMdx.outcomes.map(({ name, error }) => [name, error]))
-          === JSON.stringify([["Dict.mdx", false], ["plain.zip", false], ["Other.mdd", true]])
+          === JSON.stringify([["Dict.mdx", false], ["plain.zip", false], ["First.zip", false],
+            ["Second.zip", false], ["yomitan-settings.json", true], ["Other.mdd", true]])
         && settingsMdx.outcomes[0].text.includes("Imported Dict")
-        && settingsMdx.outcomes[2].text.includes("together with the .mdx")
-        && settingsMdx.finalState === "Finished 3 of 3 files — 2 imported (1 with notes), 1 failed.",
+        && settingsMdx.outcomes[5].text.includes("together with the .mdx")
+        && settingsMdx.outcomes[4].text === "Not imported: This is not a Yomitan dictionary collection."
+        && settingsMdx.finalState === "Finished 6 of 6 files — 4 imported (1 with notes), 2 failed.",
       JSON.stringify(settingsMdx),
     );
     check(
@@ -1451,7 +1462,7 @@ describe("Settings library", () => {
         && settingsMdx.outcomes[1].okTone === true
         && settingsMdx.outcomes[1].notesHidden === true
         && settingsMdx.outcomes[1].notes.length === 0
-        && settingsMdx.outcomes[2].notes.length === 0,
+        && settingsMdx.outcomes[5].notes.length === 0,
       JSON.stringify(settingsMdx?.outcomes),
     );
   });

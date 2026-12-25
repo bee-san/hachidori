@@ -4683,6 +4683,7 @@ and in-flight dictionary commits when leaving Settings.
 | `hd_custom_append` | Append one validated popup Note entry to the latest queued source and compile it |
 | `hd_lookup_stats_record`, `hd_lookup_stats_read`, `hd_lookup_stats_reset`, `hd_lookup_stats_cleanup` | Record or read one term/reading count in the serialized storage queue; from Settings, start a new empty history generation (refused while linked); after a restore, remove rows outside the current generation |
 | `hd_backup_read`, `hd_backup_export`, `hd_backup_prepare`, `hd_backup_restore`, `hd_backup_cancel` | Read the complete manual payload, export it, stage and confirm a complete replacement, or discard staged roots |
+| `hd_collection_export` | Write every imported dictionary as one [Yomitan dictionary collection](yomitan-collection.md); lookups run between its engine turns, other changes wait |
 | `hd_backup_auto_list`, `hd_backup_auto_get`, `hd_backup_auto_roots`, `hd_backup_auto_prepare`, `hd_backup_auto_cleanup` | List independently valid retained records, fetch one for the engine, protect every retained record's immutable roots, validate one in place for restore, or reconcile deferred generation cleanup |
 | `hd_updates_schedule` | Save the one global update interval and reconcile its Chrome alarm |
 | `hd_updates_check` | Check the optional `dictionaryIds` array (all managed indexes when omitted) and persist per-package availability without downloading |

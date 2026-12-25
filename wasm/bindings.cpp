@@ -43,6 +43,7 @@
 // in CMakeLists.txt. hdw_import needs a Yomitan archive's declared title before
 // the importer turns it into a directory path, and the MDict header sniff to
 // know when there is no such archive.
+#include "dictionary_rows.hpp"
 #include "languages/pack.hpp"
 #include "mdict/mdict_reader.hpp"
 #include "scan_index.hpp"
@@ -1433,6 +1434,12 @@ WireImportReport staged_import(const std::string& zip_path, const std::string& o
 
 std::vector<uint8_t> g_media;
 
+// The package hdw_rows_open reads for a dictionary collection export.
+std::optional<DictionaryRows>& open_rows() {
+  static std::optional<DictionaryRows> rows;
+  return rows;
+}
+
 // One character's kanji entries, from every loaded dictionary or from the
 // selection `dictionaries` names (engine contract 9.9).
 std::string kanji_json(std::string_view kanji, const std::optional<std::vector<std::string>>& dictionaries) {
@@ -1939,6 +1946,43 @@ EMSCRIPTEN_KEEPALIVE int hdw_media(const char* dictionary, const char* path) {
 }
 
 EMSCRIPTEN_KEEPALIVE const uint8_t* hdw_media_data(void) { return g_media.data(); }
+
+// Reads an imported package's rows back in pieces (dictionary_rows.hpp), so
+// that lookups can run between them. The package need not be loaded. 0 with
+// hdw_last_error set when it can't be read.
+EMSCRIPTEN_KEEPALIVE int hdw_rows_open(const char* path) {
+  clear_error();
+  try {
+    const std::filesystem::path directory{path == nullptr ? "" : path};
+    if (!dictionary_files_present(directory)) {
+      throw PackageError("not an imported dictionary directory: " + directory.string());
+    }
+    open_rows().emplace(directory, dictionary_version(directory));
+    return 1;
+  } catch (...) {
+    open_rows().reset();
+    set_error(describe_current_exception());
+    return 0;
+  }
+}
+
+EMSCRIPTEN_KEEPALIVE const char* hdw_rows_next(int max_bytes) {
+  static std::string out;
+  clear_error();
+  try {
+    auto& rows = open_rows();
+    if (!rows) {
+      throw PackageError("no dictionary is open for reading its rows");
+    }
+    rows->next(static_cast<size_t>(std::max(max_bytes, 1)), out);
+  } catch (...) {
+    set_error(describe_current_exception());
+    out = "[]";
+  }
+  return out.c_str();
+}
+
+EMSCRIPTEN_KEEPALIVE void hdw_rows_close(void) { open_rows().reset(); }
 
 // Bytes of blobs.bin pages the engine holds for paged dictionaries.
 EMSCRIPTEN_KEEPALIVE double hdw_page_cache_bytes(void) {

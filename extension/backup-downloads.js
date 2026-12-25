@@ -4,6 +4,14 @@
 const KEY = "backupDownloads";
 const TARGET = "hoshidicts-offscreen";
 
+// The engine request that writes a file, and the name it is saved under: a
+// Yomitan dictionary collection for the format "yomitan", else a backup.
+export function exportedFile(format) {
+  const date = new Date().toISOString().slice(0, 10);
+  return format === "yomitan" ? { type: "hd_collection_export", filename: `yomitan-dictionaries-${date}.json` }
+    : { type: "hd_backup_export", filename: `hachidori-backup-${date}.zip` };
+}
+
 export function createBackupDownloads(chrome, relay) {
   let tail = Promise.resolve();
   const serialise = job => {
@@ -29,13 +37,14 @@ export function createBackupDownloads(chrome, relay) {
   }
 
   return {
-    async download() {
-      const exported = await relay({ target: TARGET, type: "hd_backup_export" });
+    async download(format) {
+      const { type, filename } = exportedFile(format);
+      const exported = await relay({ target: TARGET, type });
       if (!exported?.ok) throw new Error(exported?.error || "Could not create a backup archive.");
       let id;
       try {
         id = await chrome.downloads.download({ url: exported.blobUrl, saveAs: true,
-          filename: `hachidori-backup-${new Date().toISOString().slice(0, 10)}.zip`, conflictAction: "uniquify" });
+          filename, conflictAction: "uniquify" });
       } catch (error) {
         await serialise(() => release(exported.blobUrl));
         throw error;

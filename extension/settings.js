@@ -1183,7 +1183,7 @@ function updateBackupSettings() {
   backupController ??= createBackupSettingsController({
     document, send,
     download: typeof chrome.downloads?.download === "function"
-      ? () => send("hd_backup_download", {}, WORKER_TARGET) : null,
+      ? format => send("hd_backup_download", { format }, WORKER_TARGET) : null,
     browserName: isFirefox(chrome) ? "Firefox" : "Chrome",
     listAutomatic: () => send("hd_backup_auto_list", {}, WORKER_TARGET),
     trackPreparation: trackBackupPreparation,

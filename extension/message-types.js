@@ -65,6 +65,7 @@
     "hd_backup_restore",
     // The search page's clipboard monitor (#639), relayed to the offscreen document.
     "hd_clipboard_read",
+    "hd_collection_export",
     "hd_crunchyroll_capture_cancel",
     "hd_crunchyroll_capture_finish",
     "hd_crunchyroll_capture_start",
