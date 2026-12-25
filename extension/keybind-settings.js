@@ -28,6 +28,7 @@ export const KEYBIND_OPTION_LABELS = {
   showPitchAccentPosition: "Show pitch accent position",
   showPitchAccentGraph: "Show pitch accent graph",
   pitchAccentLongEi: "Show えい as a long vowel",
+  deduplicatePitchAccents: "Hide repeated pitch accents",
   showPitchAccentColors: "Show pitch accent colours",
   // Stored inverted; named like the Settings checkbox it flips.
   hidePopupGrammarTags: "Show grammar tags",
