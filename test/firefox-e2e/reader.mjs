@@ -57,10 +57,11 @@ describe("reader", () => {
       JSON.stringify(shown));
     const marked = await highlighted(tab);
     check("the extension's highlight marks the source word", marked.includes("食べたかった"), JSON.stringify(marked));
-    // The fixture's [2], [0] and LHH: Hide repeated pitch accents, on by
-    // default, shows LHH's [0] once.
+    // The fixture's [2], nasal and devoiced [0] and LHH: one dictionary's
+    // accents that differ only in those morae all stay with Hide repeated pitch
+    // accents on (#841).
     check("the popup shows the fixture's frequency and pitch accents",
-      shown?.frequencies.some(text => text.includes("142位")) && shown.pitches.length === 2
+      shown?.frequencies.some(text => text.includes("142位")) && shown.pitches.length === 3
         && shown.pitches.some(text => text.includes("[2]")),
       JSON.stringify({ frequencies: shown?.frequencies, pitches: shown?.pitches }));
 
