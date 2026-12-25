@@ -1921,11 +1921,11 @@ html[data-hoshidicts-theme="girlypop"],
 :host([data-hoshidicts-pitch-colors]) .gsm-hoshidicts-popup:not([data-definition-blur-state]) .gsm-hoshidicts-expression [data-pitch-category] {
   --hoshidicts-pitch: var(--hoshidicts-pitch-category);
   --pronunciation-annotation-color: var(--hoshidicts-pitch-category);
-  color: var(--hoshidicts-pitch-category);
 }
 
-:host([data-hoshidicts-pitch-colors]) .gsm-hoshidicts-popup:not([data-definition-blur-state]) .gsm-hoshidicts-pitch-reading > [data-pitch-category] {
-  color: inherit;
+:host([data-hoshidicts-pitch-colors]) .gsm-hoshidicts-popup:not([data-definition-blur-state]) .gsm-hoshidicts-expression[data-pitch-category],
+:host([data-hoshidicts-pitch-colors]) .gsm-hoshidicts-popup:not([data-definition-blur-state]) .gsm-hoshidicts-expression [data-pitch-category]:not(.gsm-hoshidicts-pitch-reading > *) {
+  color: var(--hoshidicts-pitch-category);
 }
 
 /* Focus only recolours a kanji to the accent, which can be close to its group. */

@@ -416,7 +416,7 @@
   // に＼じゅう・よじ＼かん (atamadaka, then nakadaka) and 十人十色 じゅ＼うにん・と＼いろ
   // (atamadaka twice) both being HLLLHLL, or it is a pitch no group describes.
   // A kana term is written as its reading.
-  function accentPhraseCategory(position, levels, moraCount, wordClasses, expression) {
+  function accentPhraseCategory(position, levels, countMorae, wordClasses, expression) {
     if (position === 0) return "heiban";
     if (Number.isNaN(position) || position < 0) return null;
     if (typeof levels === "string" && levels.includes("H", position)) return null;
@@ -424,7 +424,7 @@
     if (!(classes.has("vs") && classes.has("n"))
       && DICTIONARY_FORM_ENDINGS.some(([rule, ending]) => classes.has(rule) && ending.test(expression))) return "kifuku";
     if (position === 1) return "atamadaka";
-    return position >= moraCount ? "odaka" : "nakadaka";
+    return position >= countMorae() ? "odaka" : "nakadaka";
   }
 
   // The category of each accent phrase (#830): one, unless the pitch is in
@@ -435,10 +435,10 @@
     const phrases = accentPhrases(positions);
     if (phrases === null) {
       return [accentPhraseCategory(Number(pitchAccentDownstep(pitch).split(",")[0]), positions,
-        splitPitchAccentMorae(pitchAccentKana(reading, pitch)).length, wordClasses, expression)];
+        () => splitPitchAccentMorae(pitchAccentKana(reading, pitch)).length, wordClasses, expression)];
     }
     const downsteps = accentPhraseDownsteps(positions);
-    return phrases.map(({ levels }, index) => accentPhraseCategory(downsteps[index], levels, levels.length,
+    return phrases.map(({ levels }, index) => accentPhraseCategory(downsteps[index], levels, () => levels.length,
       index === phrases.length - 1 ? wordClasses : [], expression));
   }
 
