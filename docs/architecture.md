@@ -1648,24 +1648,24 @@ no downstep hook unless its phrase drops, the graph starts a new line at each
 phrase, and the first mora of each later phrase carries
 `data-accent-phrase-start`. The pitch text writes `・` before that mora, as
 NHK does (はん・えいきゅうてき, #840), in a
-`span.pronunciation-accent-phrase-separator` that is not a mora; the headword's
-reading, labels and Anki fields keep the plain reading. A pattern with neither mark reads as before, and a
+`span.pronunciation-accent-phrase-separator` that is not a mora, and so does
+the headword's pitch (#829); labels and Anki fields keep the plain reading. A pattern with neither mark reads as before, and a
 pattern of more than one phrase has no group. A string position may also end
 in the word's actual pronunciation (#810): kana after a space, following
 either a pattern or a downstep number, so 症候群 しょうこうぐん is
 `{"reading": "しょうこうぐん", "pitches": [{"position": "LHHLLL ショーコーグン"}]}`
 or `"3 ショーコーグン"`, and 千載一遇 `"LHHH-.LHHH- センザイイチグー"`. The
-pitch list and the Anki `{pitch-accent-graphs-jj}` labels write those kana in
-place of the reading, and the position, `nasal` and `devoice` count their
-morae. The reading still keys the entry: lookups, the headword's reading and
-its pitch, and every label use it. The kana ride in `position` because
+pitch list, the headword's pitch (#829) and the Anki
+`{pitch-accent-graphs-jj}` labels write those kana in place of the reading, and
+the position, `nasal` and `devoice` count their morae. The reading still keys
+the entry: lookups, the headword's furigana and every label use it. The kana ride in `position` because
 hoshidicts reads only the `position`, `nasal` and `devoice` of a pitch and
 hands a string position over whole; a position without them reads as before.
 Yomitan accepts only `H` and `L` in a string position, so a dictionary that
 uses either #810 form is for Hachidori. A dictionary marks a
 long vowel that is optional (#828) by writing it `(ー)` in those kana, so 先生
 せんせい is `"3 センセ(ー)"`: usually said センセー, but センセイ as well. The pitch
-text writes ー with a small △ under it, as 日本国語大辞典 marks センセイ, on a mora
+text and the headword's pitch write ー with a small △ under it, as 日本国語大辞典 marks センセイ, on a mora
 with `data-optional-long`, and the Anki labels write a plain ー. Only the
 dictionary knows which words lengthen (not 姪 めい or 毛糸 けいと), so no setting
 derives it from the reading. `reading [n]` stays in
@@ -1686,9 +1686,16 @@ headword's size, a quarter of the headword's size after it (Yomitan's 0.5em of
 its 14 px text beside a 2em headword), in the furigana's colour. 好き嫌い reads
 好(す)き嫌(きら)い, then すき＼きらい. A headword without kanji spelt in its
 reading's kana (てくてく, or テレビ read てれび) has no furigana and carries the
-pitch on its own kana, as JL marks one. A headword in kanji whose reading is
+pitch on its own kana, as JL marks one. The headword's pitch is the first that
+the preferred pitch dictionary, else the first one in order, gives, written as
+that dictionary writes it (#829): 先生 reads せんせい in its furigana, then
+センセー from `"3 センセー"`, and 半永久的 はん・えいきゅうてき from
+`HL.LHHHHH-`. A kana headword keeps its spelling, so where the dictionary's
+kana differ by more than script, or have a `・`, the reading follows it
+(ありがとう, then アリガトー). A headword in kanji whose reading is
 itself has no reading to show, as in Yomitan (`data-reading-is-same`), and no
-kana to carry a pitch. **Reading pitch style** picks the notation. Contour, the
+kana to carry a pitch unless the dictionary gives its own. JL, Bee's Theme and
+Crystal draw their own marker on the reading. **Reading pitch style** picks the notation. Contour, the
 default, draws a line over high morae, under low ones and a stroke at each rise
 and drop in the pitch colour. Overline builds the morae with the badges'
 `createPronunciationText`, so the headword's pitch shows the badges' line over
@@ -1801,10 +1808,11 @@ to the whole word, on the card too. Where they differ the word has no group and
 `{pitch-accent-categories}` leaves it out; the badge's morae and graph parts,
 the reading's morae and the headword's rubies and kana each carry
 `data-pitch-category` instead. A ruby read across two phrases that differ keeps
-the text colour. The
+the text colour, and so does the headword where the dictionary's own kana have
+more or fewer morae than its reading. The
 headword's `.gsm-hoshidicts-expression` carries `data-pitch-category` from the
 pitch its reading shows (the pitch accent dictionary first, then the first pitch
-that fits the reading), whether or not it is drawn, and each badge's
+that fits the kana it is written in), whether or not it is drawn, and each badge's
 `li.pronunciation` carries its own. The switch only sets
 `data-hoshidicts-pitch-colors` on the popup host: CSS then colours the headword,
 its kanji links and pitch lines (the contour, or the Overline style's line

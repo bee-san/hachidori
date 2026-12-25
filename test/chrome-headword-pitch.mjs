@@ -19,6 +19,9 @@ const result = (expression, reading, position, furigana) => ({ matched: expressi
 const KANJI = result("好き嫌い", "すききらい", 2, [{ text: "好", reading: "す" }, { text: "き", reading: "" },
   { text: "嫌", reading: "きら" }, { text: "い", reading: "" }]);
 const KANA = result("てくてく", "てくてく", 1);
+// An optional long vowel on a kana headword's own ー (#828, #829).
+const OPTIONAL_LONG = result("センセー", "センセー", 0);
+OPTIONAL_LONG.term.pitches[0].pitches[0].pattern = "3 センセ(ー)";
 const TRANSPARENT = "rgba(0, 0, 0, 0)";
 
 export async function checkHeadwordPitch(browser) {
@@ -78,6 +81,8 @@ export async function checkHeadwordPitch(browser) {
           // A contour mora's other side, which only a forced colour would paint.
           unused: high?.classList.contains("pronunciation-mora") ? []
             : [style(high)?.borderBottomColor, style(low)?.borderTopColor],
+          optionalLong: contour?.querySelector(".pronunciation-optional-long-indicator")
+            && getComputedStyle(contour.querySelector(".pronunciation-optional-long-indicator"), "::before").color,
           headword: { fontSize: style(expression).fontSize, colour: style(expression).color },
         };
       };
@@ -135,6 +140,9 @@ export async function checkHeadwordPitch(browser) {
         assert.deepEqual([blurred.contour.colour, blurred.headword], [kana.contour.colour, kana.headword]);
       }
       assert.deepEqual((await show(KANA, { pitchAccentFuriganaStyle })).lines, kana.lines);
+      // An optional long vowel's triangle waits with the lines.
+      assert.notEqual((await show(OPTIONAL_LONG, { pitchAccentFuriganaStyle })).optionalLong, TRANSPARENT);
+      assert.equal((await show(OPTIONAL_LONG, { pitchAccentFuriganaStyle }, "blurred")).optionalLong, TRANSPARENT);
     }
 
     // Forced colours (a Windows contrast theme) would paint each contour mora's

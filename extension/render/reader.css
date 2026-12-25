@@ -1848,6 +1848,14 @@ html[data-hoshidicts-theme="girlypop"],
   content: "";
 }
 
+/* An optional long vowel's triangle (.pronunciation-optional-long-indicator
+   below) fits between its ー and the line under a low mora: the headword's row
+   clips what is drawn below that line. */
+.gsm-hoshidicts-pitch-mora > .pronunciation-optional-long-indicator::before {
+  bottom: 0;
+  font-size: 0.5em;
+}
+
 /* Design → Pitch accent → Reading pitch style "overline": the pitch list's
    Yomitan text (.pronunciation-mora and its line, display-pronunciation.css
    below). The contour's line height is 1, so the padding gives the line the
@@ -1895,6 +1903,7 @@ html[data-hoshidicts-theme="girlypop"],
 .gsm-hoshidicts-popup[data-definition-blur-state="blurred"] .gsm-hoshidicts-pitch-contour {
   --hoshidicts-pitch: transparent;
   --pronunciation-annotation-color: transparent;
+  --danger-color: transparent;
 }
 
 .gsm-hoshidicts-popup [data-pitch-category="heiban"] { --hoshidicts-pitch-category: var(--hoshidicts-pitch-heiban); }
@@ -1951,10 +1960,12 @@ html[data-hoshidicts-theme="girlypop"],
   .gsm-hoshidicts-pitch-contour {
     --hoshidicts-pitch: CanvasText;
     --pronunciation-annotation-color: CanvasText;
+    --danger-color: CanvasText;
   }
 
   .gsm-hoshidicts-pitch-mora,
-  .gsm-hoshidicts-pitch-contour > .pronunciation-mora::after {
+  .gsm-hoshidicts-pitch-contour > .pronunciation-mora::after,
+  .gsm-hoshidicts-pitch-contour .pronunciation-optional-long-indicator::before {
     forced-color-adjust: none;
   }
 
