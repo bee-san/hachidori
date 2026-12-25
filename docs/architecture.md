@@ -1791,7 +1791,17 @@ downstep's group. A pattern whose next phrase starts high after a high mora
 (十字を切る [0・1], LHHHHL) looks like one phrase and keeps its downstep's
 group. A downstep number is one phrase's accent, and Yomitan's schema reads a
 list of them as different accents, so each keeps its group, even where a
-dictionary lists a word's phrases that way (Kanjium's 二十四時間 [1, 2]). The
+dictionary lists a word's phrases that way (Kanjium's 二十四時間 [1, 2]).
+A pattern in accent-phrase notation does say where each phrase starts, so each
+phrase has its own group (#830): 二十四時間 `HLL.LHLL` is atamadaka にじゅう and
+nakadaka よじかん. The word class is
+the last phrase's, so a verb's last phrase is kifuku unless it is heiban, and
+the phrases before it are read as nouns. Phrases that share one group give it
+to the whole word, on the card too. Where they differ the word has no group and
+`{pitch-accent-categories}` leaves it out; the badge's morae and graph parts,
+the reading's morae and the headword's rubies and kana each carry
+`data-pitch-category` instead. A ruby read across two phrases that differ keeps
+the text colour. The
 headword's `.gsm-hoshidicts-expression` carries `data-pitch-category` from the
 pitch its reading shows (the pitch accent dictionary first, then the first pitch
 that fits the reading), whether or not it is drawn, and each badge's
