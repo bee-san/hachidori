@@ -27,7 +27,7 @@
   const METADATA_OPTION_KEYS = ["averageFrequency", "showFrequencyTagsWithAverage", "showFrequencyDictionaryNames",
     "compactFrequencyNumbers",
     "showPitchAccentFurigana", "pitchAccentFuriganaDictionary", "pitchAccentFuriganaStyle", "showPitchAccentBadge",
-    "showPitchAccentDictionaryNames", "showPitchAccentText", "showPitchAccentPosition", "showPitchAccentGraph", "pitchAccentLongEi",
+    "showPitchAccentDictionaryNames", "showPitchAccentText", "showPitchAccentPosition", "showPitchAccentGraph",
     "deduplicatePitchAccents", "hidePopupGrammarTags"];
 
   // Start at the leading visible card, not the largest visible definition.
@@ -729,8 +729,7 @@
     pitches.forEach((pitch, index) => {
       const item = createPronunciationPitchAccent(documentRef, reading, pitch, { text: display.showPitchAccentText,
         position: display.showPitchAccentPosition, graph: display.showPitchAccentGraph,
-        longEi: display.pitchAccentLongEi, wordClasses: display.wordClasses,
-        expression: display.expression });
+        wordClasses: display.wordClasses, expression: display.expression });
       item.classList.add("gsm-hoshidicts-tag-pitch");
       item.dataset.index = String(index);
       item.dataset.dictionary = group.dictionary;
@@ -3208,7 +3207,6 @@
         showPitchAccentText = true,
         showPitchAccentPosition = true,
         showPitchAccentGraph = false,
-        pitchAccentLongEi = false,
         deduplicatePitchAccents = false,
         imageContext,
         isCurrent,
@@ -3250,7 +3248,6 @@
           showPitchAccentText: context.showPitchAccentText !== false,
           showPitchAccentPosition: context.showPitchAccentPosition !== false,
           showPitchAccentGraph: context.showPitchAccentGraph === true,
-          pitchAccentLongEi: context.pitchAccentLongEi === true,
           // Kifuku needs the term's word classes and expression; no option changes a group.
           wordClasses: parseTagList(result.term.rules),
           expression: String(result.term.expression || "").trim(),
@@ -3266,7 +3263,7 @@
         // Hide repeated pitch accents compares dictionaries by kana and downstep
         // alone, so a later one's [0] or LHH repeats an earlier [0], and a
         // dictionary left with none has no group. One dictionary's accents that
-        // differ in their nasal or devoiced morae all stay (#841).
+        // differ in their nasal, devoiced or optionally long morae all stay (#841).
         for (const group of result.term.pitches) {
           const pitches = group.pitches.filter((pitch) => {
             let accent = [pitch.position, pitch.pattern];
@@ -3277,7 +3274,8 @@
               if (!firstDictionaries.has(shared)) firstDictionaries.set(shared, group.dictionary);
               if (firstDictionaries.get(shared) !== group.dictionary) return false;
             }
-            const key = JSON.stringify([group.dictionary, ...accent, pitch.nasal, pitch.devoice]);
+            const key = JSON.stringify([group.dictionary, ...accent, pitch.nasal, pitch.devoice,
+              globalThis.HDGlossary.pitchAccentOptionalLong(pitch)]);
             if (seen.has(key)) return false;
             seen.add(key);
             return true;
@@ -3323,7 +3321,7 @@
       } else appendTranscriptions(ipaRow);
       const context = { dictionaryPresentation, averageFrequency, showFrequencyTagsWithAverage,
         showFrequencyDictionaryNames, compactFrequencyNumbers, showPitchAccentBadge: includePitch, showPitchAccentDictionaryNames,
-        showPitchAccentText, showPitchAccentPosition, showPitchAccentGraph, pitchAccentLongEi,
+        showPitchAccentText, showPitchAccentPosition, showPitchAccentGraph,
         deduplicatePitchAccents };
       updateFrequency(context);
       updatePitch(context);
@@ -3883,7 +3881,6 @@
             showPitchAccentText: renderContext.showPitchAccentText !== false,
             showPitchAccentPosition: renderContext.showPitchAccentPosition !== false,
             showPitchAccentGraph: renderContext.showPitchAccentGraph === true,
-            pitchAccentLongEi: renderContext.pitchAccentLongEi === true,
             deduplicatePitchAccents: renderContext.deduplicatePitchAccents === true,
             language,
           }
@@ -4140,7 +4137,7 @@
             .some(key => imageContext[key] !== appliedMetadata[key]) || nextModes !== appliedFrequencyModes;
           const grammarChanged = imageContext.hidePopupGrammarTags !== appliedMetadata.hidePopupGrammarTags;
           const pitchChanged = ["showPitchAccentBadge", "showPitchAccentDictionaryNames", "showPitchAccentText",
-            "showPitchAccentPosition", "showPitchAccentGraph", "pitchAccentLongEi", "deduplicatePitchAccents"]
+            "showPitchAccentPosition", "showPitchAccentGraph", "deduplicatePitchAccents"]
             .some(key => imageContext[key] !== appliedMetadata[key]);
           let changed = false;
           let deferred = false;
