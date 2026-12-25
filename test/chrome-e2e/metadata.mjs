@@ -652,7 +652,7 @@ async function checkMetadataOnlyResults(settings, tab, popup) {
       await results.screenshot({ path: `${screenshots}/settings.png` });
     }
     await hoverText("東京タワー");
-    on = shown(await entries("東京タワー", value => value.plain.includes("タワー")));
+    on = shown(await entries("東京タワー", value => value.plain.includes("タワー"), 2));
     await capturePopup("popup-on");
     await hoverText("銃五");
     nameOn = await nameEntries(2);
