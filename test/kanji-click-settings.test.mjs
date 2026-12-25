@@ -33,12 +33,17 @@ function fixture(t, kanjiClickDictionary) {
     localFileAccessPrompt: true, lowMemoryMode: true,
   };
   window.MINING_CAPABILITIES = { screenshot: true, browserSpeech: true };
-  const writes = [];
+  const writes = [], applied = [];
   window.chrome = {
     runtime: { sendMessage(message) {
       if (message.type === "hd_options_write") {
         writes.push(message.options);
         return Promise.resolve({ ok: true, options: { ...message.options, revision: message.baseRevision + 1 } });
+      }
+      if (message.type === "hd_apply_state") {
+        applied.push(message.dictionaries);
+        return Promise.resolve({ ok: true, state: { schemaVersion: 1, revision: message.baseRevision + 1,
+          dictionaries: message.dictionaries, groups: [GROUP] } });
       }
       return Promise.resolve({ ok: true, ready: true, loading: false, dictionaryCount: 2, failedDictionaries: [] });
     } },
@@ -58,7 +63,7 @@ function fixture(t, kanjiClickDictionary) {
     ["dictionary-progress.js", ["formatBytes"]],
     ["memory-settings.js", ["createMemorySettings"]],
     ["dictionary-name-drafts.js", ["createDictionaryNameDrafts"]],
-    ["dictionary-groups.js", ["createDictionaryGroupController"]],
+    ["dictionary-groups.js", ["createDictionaryGroupController", "normaliseDictionaryGroups"]],
     ["error-text.js", ["describeErrorOrJson"]],
     ["custom-dictionary.js", ["CUSTOM_DICTIONARY_ID", "CUSTOM_DICTIONARY_TITLE"]],
     ["recommended-dictionaries.js", ["RECOMMENDED_DICTIONARIES"]],
@@ -84,7 +89,7 @@ function fixture(t, kanjiClickDictionary) {
   const choices = () => [...select.children].map(node => node.tagName === "OPTGROUP"
     ? [node.label, [...node.children].map(option => [option.textContent, option.value])]
     : [node.textContent, node.value]);
-  return { window, select, choices, state, writes };
+  return { window, select, choices, state, writes, applied };
 }
 
 test("the chooser lists groups after the dictionaries and saves a group by its stable ID", async t => {
@@ -138,4 +143,36 @@ test("Settings keeps a disabled kanji source selected and restores its choice wh
   assert.equal(select.value, value);
   assert.equal(select.selectedOptions[0].textContent, BEES.title);
   assert.equal(JSON.stringify(window.currentOptions().kanjiClickDictionary), value);
+});
+
+test("Only show for clicked kanji is saved with the dictionary, and its row says when no click opens it", async t => {
+  const { window, select, applied } = fixture(t, { title: KANJIDIC.title, kind: "kanji" });
+  const row = () => window.document.querySelector(`.dict-row[data-dictionary-id="${BEES.id}"]`);
+  const note = () => row().querySelector(".dict-kanji-click-note");
+  const toggle = async () => {
+    row().querySelector(".dict-kanji-click-only").click();
+    await settle();
+  };
+  assert.equal(row().querySelector(".dict-kanji-click-only").checked, false);
+  assert.equal(note().hidden, true);
+
+  await toggle();
+  assert.equal(applied[0].find(({ id }) => id === BEES.id).kanjiClickOnly, true);
+  assert.equal("kanjiClickOnly" in applied[0].find(({ id }) => id === KANJIDIC.id), false);
+  assert.match(note().textContent, /not chosen for them/u);
+  assert.equal(note().querySelector("a").hidden, false);
+  assert.equal(select.value, JSON.stringify({ title: KANJIDIC.title, kind: "kanji" }), "the choice is left alone");
+
+  // Choosing it, by itself or in a group, answers the note.
+  for (const value of [JSON.stringify({ title: BEES.title, kind: "term" }), GROUP_VALUE]) {
+    select.value = value;
+    select.dispatchEvent(new window.Event("change", { bubbles: true }));
+    await settle();
+    assert.equal(note().textContent.trim().startsWith("Only for clicked kanji"), true);
+    assert.equal(note().querySelector("a").hidden, true, value);
+  }
+
+  await toggle();
+  assert.equal("kanjiClickOnly" in applied[1].find(({ id }) => id === BEES.id), false);
+  assert.equal(note().hidden, true);
 });

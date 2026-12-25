@@ -56,6 +56,7 @@ function assertDictionaryList(dictionaries) {
         || typeof entry.title !== "string" || entry.title === "" || titles.has(entry.title)
         || typeof entry.revision !== "string"
         || typeof entry.enabled !== "boolean" || typeof entry.favorite !== "boolean"
+        || (entry.kanjiClickOnly !== undefined && typeof entry.kanjiClickOnly !== "boolean")
         || (entry.displayName !== null && typeof entry.displayName !== "string")
         || ["termCount", "frequencyCount", "pitchCount", "kanjiCount", "mediaCount"].some(key =>
           !Number.isSafeInteger(entry[key]) || entry[key] < 0)) {
