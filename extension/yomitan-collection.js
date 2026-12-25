@@ -193,7 +193,7 @@ class DictionaryArchive {
   banks = new Map();
 
   async add(name, bytes, options) {
-    await this.zip.add(name, new Uint8ArrayReader(bytes), options);
+    return this.zip.add(name, new Uint8ArrayReader(bytes), options);
   }
 
   async addRow(table, value) {

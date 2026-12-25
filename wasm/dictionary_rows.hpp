@@ -150,7 +150,7 @@ class DictionaryRows {
     append_json(value, out);
   }
 
-  void write_term(BlobCursor& record, BlobPins& pins, std::string& out) {
+  void write_term(BlobCursor& record, BlobPins& pins, std::string& out) const {
     write_string(text<uint16_t>(record), out);
     write_string(text<uint16_t>(record), out);
     const auto glossary_offset = read_value<uint64_t>(record);
