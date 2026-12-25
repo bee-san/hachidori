@@ -1024,6 +1024,24 @@ async function backViewportRenderStage({ HDGlossary, HDPopup, document, window, 
     layout();
     check("Back restores scroll after deferred bodies and masonry only once",
       beforeFill && restored && view.scrollElement.scrollTop === 0);
+    // A key pressed before that layout starts a smooth scroll, which still reads
+    // 0; assigning scrollTop would end it where it began.
+    const { matchMedia } = window;
+    const assigned = [];
+    window.matchMedia = () => ({ matches: false });
+    render(results, { ...snapshot, restoreScrollTop: 0 });
+    await settle();
+    Object.defineProperties(view.scrollElement, {
+      scrollTop: { configurable: true, get: () => 0, set: value => { assigned.push(value); } },
+      scrollTo: { configurable: true, value() {} },
+      scrollHeight: { configurable: true, value: 880 },
+    });
+    popup.querySelector(".gsm-hoshidicts-entry:last-of-type > .gsm-hoshidicts-entry-header").getBoundingClientRect = () => ({ bottom: 320 });
+    const navigated = view.focusEntry({ offset: 1 });
+    layout();
+    check("Back leaves a keybind's running smooth scroll alone", navigated && assigned.length === 0, JSON.stringify({ navigated, assigned }));
+    for (const key of ["scrollTop", "scrollTo", "scrollHeight"]) delete view.scrollElement[key];
+    window.matchMedia = matchMedia;
     render(results, snapshot);
     tab();
     await settle();
