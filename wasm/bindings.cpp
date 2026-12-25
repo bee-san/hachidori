@@ -1433,8 +1433,12 @@ WireImportReport staged_import(const std::string& zip_path, const std::string& o
 }
 
 std::vector<uint8_t> g_media;
+
 // The package hdw_rows_open reads for a dictionary collection export.
-std::optional<DictionaryRows> g_rows;
+std::optional<DictionaryRows>& open_rows() {
+  static std::optional<DictionaryRows> rows;
+  return rows;
+}
 
 // One character's kanji entries, from every loaded dictionary or from the
 // selection `dictionaries` names (engine contract 9.9).
@@ -1951,12 +1955,12 @@ EMSCRIPTEN_KEEPALIVE int hdw_rows_open(const char* path) {
   try {
     const std::filesystem::path directory{path == nullptr ? "" : path};
     if (!dictionary_files_present(directory)) {
-      throw std::runtime_error("not an imported dictionary directory: " + directory.string());
+      throw PackageError("not an imported dictionary directory: " + directory.string());
     }
-    g_rows.emplace(directory, dictionary_version(directory));
+    open_rows().emplace(directory, dictionary_version(directory));
     return 1;
   } catch (...) {
-    g_rows.reset();
+    open_rows().reset();
     set_error(describe_current_exception());
     return 0;
   }
@@ -1966,10 +1970,11 @@ EMSCRIPTEN_KEEPALIVE const char* hdw_rows_next(int max_bytes) {
   static std::string out;
   clear_error();
   try {
-    if (!g_rows) {
-      throw std::logic_error("no dictionary is open for reading its rows");
+    auto& rows = open_rows();
+    if (!rows) {
+      throw PackageError("no dictionary is open for reading its rows");
     }
-    g_rows->next(static_cast<size_t>(std::max(max_bytes, 1)), out);
+    rows->next(static_cast<size_t>(std::max(max_bytes, 1)), out);
   } catch (...) {
     set_error(describe_current_exception());
     out = "[]";
@@ -1977,7 +1982,7 @@ EMSCRIPTEN_KEEPALIVE const char* hdw_rows_next(int max_bytes) {
   return out.c_str();
 }
 
-EMSCRIPTEN_KEEPALIVE void hdw_rows_close(void) { g_rows.reset(); }
+EMSCRIPTEN_KEEPALIVE void hdw_rows_close(void) { open_rows().reset(); }
 
 // Bytes of blobs.bin pages the engine holds for paged dictionaries.
 EMSCRIPTEN_KEEPALIVE double hdw_page_cache_bytes(void) {

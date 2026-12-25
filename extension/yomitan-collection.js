@@ -60,16 +60,7 @@ class RowSplitter {
     this.bytes = bytes;
     while (this.at < bytes.length) {
       if (this.inString) {
-        const end = closingQuote(bytes, this.at);
-        // The rest of the string is read again with the next chunk only when a
-        // backslash may escape its first character.
-        if (end === -1) {
-          this.at = bytes.length;
-          while (this.at > 0 && bytes[this.at - 1] === BACKSLASH) this.at -= 1;
-          return;
-        }
-        this.at = end + 1;
-        this.inString = false;
+        if (!this.skipString()) return;
         continue;
       }
       const byte = bytes[this.at];
@@ -81,6 +72,17 @@ class RowSplitter {
       }
       this.at += 1;
     }
+  }
+
+  // Whether the string ends in the bytes read so far.
+  skipString() {
+    const end = closingQuote(this.bytes, this.at);
+    this.inString = end === -1;
+    this.at = this.inString ? this.bytes.length : end + 1;
+    // Backslashes at the end are read again with the next chunk, whose first
+    // character they may escape.
+    while (this.inString && this.bytes[this.at - 1] === BACKSLASH) this.at -= 1;
+    return !this.inString;
   }
 
   open() {
@@ -190,8 +192,8 @@ class DictionaryArchive {
   zip = new ZipWriter(new ArchiveWriter(), { useWebWorkers: false });
   banks = new Map();
 
-  add(name, bytes, options) {
-    return this.zip.add(name, new Uint8ArrayReader(bytes), options);
+  async add(name, bytes, options) {
+    await this.zip.add(name, new Uint8ArrayReader(bytes), options);
   }
 
   async addRow(table, value) {

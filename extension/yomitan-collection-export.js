@@ -129,20 +129,24 @@ function rowCounts(summaries) {
   return { ...Object.fromEntries(Object.keys(SCHEMAS).map(table => [table, total(table)])), dictionaries: summaries.length };
 }
 
+// Writes the images, and returns each one's size by its path.
+async function writeMedia(writer, dictionary, media, mediaType) {
+  const sizes = new Map();
+  for await (const { path, bytes } of mediaFiles(media)) {
+    const type = mediaType(path);
+    if (!type.startsWith("image/")) continue;
+    const size = await imageSize(bytes, type);
+    sizes.set(path, size);
+    await writer.rows("media", [{ dictionary, path, mediaType: type, ...size, content: encodeBase64(bytes),
+      $types: { content: "arraybuffer" } }]);
+  }
+  return sizes;
+}
+
 async function writeDictionary(writer, { title, summary: { tags = [], ...summary }, media, mediaType, rows }) {
   await writer.rows("dictionaries", [{ ...summary, sequenced: false }]);
   await writer.rows("tagMeta", tags.map(tag => ({ ...tag, dictionary: title })));
-  const sizes = new Map();
-  if (media !== null) {
-    for await (const { path, bytes } of mediaFiles(media)) {
-      const type = mediaType(path);
-      if (!type.startsWith("image/")) continue;
-      const size = await imageSize(bytes, type);
-      sizes.set(path, size);
-      await writer.rows("media", [{ dictionary: title, path, mediaType: type, ...size, content: encodeBase64(bytes),
-        $types: { content: "arraybuffer" } }]);
-    }
-  }
+  const sizes = media === null ? new Map() : await writeMedia(writer, title, media, mediaType);
   for await (const part of rows()) {
     for (const [type, [table, value]] of ROW_VALUES.entries()) {
       const values = part.filter(row => row[0] === type).map(row => ({ ...value(row), dictionary: title }));

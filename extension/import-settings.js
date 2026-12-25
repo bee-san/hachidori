@@ -524,7 +524,7 @@ async function runImports(files) {
   let withNotes = 0;
   let cancelled = 0;
   try {
-    const items = groupImportFiles(files.some(isCollectionFile) ? await readCollections(files, signal) : files);
+    const items = groupImportFiles(await readCollections(files, signal));
     setImportEntries(items.map((item, index) => ({ id: String(index), ...describeImportItem(item) })));
     for (const [index, item] of items.entries()) {
       // Cancel lets an import that has started finish, then starts no other.

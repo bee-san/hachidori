@@ -6,6 +6,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -24,22 +25,25 @@
 
 namespace hdw {
 
+// A package whose rows cannot be read.
+class PackageError : public std::runtime_error {
+ public:
+  using std::runtime_error::runtime_error;
+};
+
 class DictionaryRows {
  public:
   DictionaryRows(const std::filesystem::path& directory, int version)
-      : version_(version),
-        cache_(std::make_shared<memory::page_cache>(PAGE_BYTES, CACHE_BYTES)),
-        blobs_(BlobFile::open(directory / "blobs.bin", cache_)) {
+      : version_(version), blobs_(BlobFile::open(directory / "blobs.bin", cache_)) {
     if (!blobs_) {
-      throw std::runtime_error("could not read blobs.bin");
+      throw PackageError("could not read blobs.bin");
     }
     if (version == 4 || version == 6) {
-      std::string trained;
-      if (memory::read_file(directory / "dict.zstd", trained)) {
+      if (std::string trained; memory::read_file(directory / "dict.zstd", trained)) {
         zstd_dict_.reset(ZSTD_createDDict(trained.data(), trained.size()));
       }
       if (!zstd_dict_) {
-        throw std::runtime_error("could not read dict.zstd");
+        throw PackageError("could not read dict.zstd");
       }
     }
     read_record_offsets(directory);
@@ -76,7 +80,7 @@ class DictionaryRows {
           write_kanji(record, out);
           break;
         default:
-          throw std::runtime_error("blobs.bin has a record of an unknown type");
+          throw PackageError("blobs.bin has a record of an unknown type");
       }
       out += ']';
     }
@@ -101,10 +105,10 @@ class DictionaryRows {
     const auto table = BlobFile::open(directory / "hash.table", cache_, memory::page_kind::index);
     uint64_t lists = blobs_.size();
     for (uint64_t slot = sizeof(uint32_t); slot + 2 * sizeof(uint64_t) <= table.size(); slot += 2 * sizeof(uint64_t)) {
-      uint64_t entry[2];
-      table.copy(slot, sizeof(entry), entry);
-      if (entry[0] != 0) {
-        lists = std::min(lists, entry[1]);
+      std::array<uint64_t, 2> entry{};
+      table.copy(slot, sizeof(entry), entry.data());
+      if (const auto [hash, list] = entry; hash != 0) {
+        lists = std::min(lists, list);
       }
     }
     while (lists < blobs_.size()) {
@@ -136,7 +140,7 @@ class DictionaryRows {
     };
     std::string json;
     if (glz::write<Options{}>(value, json)) {
-      throw std::runtime_error("could not write a row as JSON");
+      throw PackageError("could not write a row as JSON");
     }
     out += json;
   }
@@ -180,16 +184,16 @@ class DictionaryRows {
     }
   }
 
-  void append_glossary(std::string_view compressed, std::string& out) {
+  void append_glossary(std::string_view compressed, std::string& out) const {
     const auto size = ZSTD_getFrameContentSize(compressed.data(), compressed.size());
     if (size == ZSTD_CONTENTSIZE_ERROR || size == ZSTD_CONTENTSIZE_UNKNOWN) {
-      throw std::runtime_error("a glossary is damaged");
+      throw PackageError("a glossary is damaged");
     }
     const size_t start = out.size();
     out.resize(start + size);
     if (ZSTD_isError(ZSTD_decompress_usingDDict(context_.get(), out.data() + start, size, compressed.data(),
                                                 compressed.size(), zstd_dict_.get()))) {
-      throw std::runtime_error("a glossary is damaged");
+      throw PackageError("a glossary is damaged");
     }
   }
 
@@ -220,7 +224,7 @@ class DictionaryRows {
   }
 
   int version_;
-  std::shared_ptr<memory::page_cache> cache_;
+  std::shared_ptr<memory::page_cache> cache_ = std::make_shared<memory::page_cache>(PAGE_BYTES, CACHE_BYTES);
   BlobFile blobs_;
   std::unique_ptr<ZSTD_DDict, FreeDDict> zstd_dict_;
   std::unique_ptr<ZSTD_DCtx, FreeDCtx> context_{ZSTD_createDCtx()};
