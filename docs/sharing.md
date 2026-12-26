@@ -392,8 +392,10 @@ so these work in backfill-anki-yomitan too:
   Display name with spaces written as hyphens and other punctuation left out:
   `言ノ果テ ことば` is `{single-glossary-言ノ果テ-ことば}`. Typed with the space,
   it gives an empty field.
-- `{single-glossary-id--PACKAGE-ID}`, where `PACKAGE-ID` is the package ID in
-  the dictionary's Details under **Settings → Dictionaries**.
+- `{single-glossary-id--PACKAGE-ID}`, where `PACKAGE-ID` is the dictionary's
+  package ID.
+
+Copy the marker from the dictionary's Details under **Settings → Dictionaries**.
 
 The field also stays empty when that dictionary has no entry for the result the
 API returns. Set backfill's Reading Field: without it, backfill asks for the

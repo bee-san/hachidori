@@ -4,9 +4,11 @@
 // them, their rows, order, selection and bulk actions, the revision-checked
 // commit queue behind every Library and group edit, removal and Remove all.
 
+import { installedDictionaryMarkers } from "./anki-dictionary-markers.js";
 import { describeErrorOrJson } from "./error-text.js";
 import { renameWithBaseline } from "./dictionary-name-drafts.js";
 import { normaliseDictionaryGroups } from "./dictionary-groups.js";
+import { copyFromButton } from "./settings-dom.js";
 import {
   CUSTOM_DICTIONARY_SOURCE_KEY,
   customDictionaryDocumentFor,
@@ -304,6 +306,46 @@ function dictionaryMetadata(entry) {
   return details.join(" · ");
 }
 
+// The markers that put this dictionary alone in an Anki field, each with its
+// row in Details and the class focusedManagementControl knows its button by.
+const DICTIONARY_MARKER_ROWS = [
+  ["glossary", "Anki marker", "dict-copy-glossary"],
+  ["frequency", "Anki frequency marker", "dict-copy-frequency"],
+  ["frequencyNumber", "Anki frequency number marker", "dict-copy-frequency-number"],
+];
+
+function dictionaryMarkerRow(entry, label, marker, buttonClass) {
+  const row = document.createElement("div");
+  row.className = "dict-marker";
+  const name = document.createElement("span");
+  name.className = "cell-label";
+  name.textContent = label;
+  if (marker === null) {
+    row.append(name, " None: its title has no letters or digits, or another dictionary's title gives the same marker.");
+    return row;
+  }
+  const code = document.createElement("code");
+  code.textContent = `{${marker}}`;
+  const copy = document.createElement("button");
+  copy.type = "button";
+  copy.className = `ghost ${buttonClass}`;
+  copy.textContent = "Copy";
+  copy.setAttribute("aria-description", `${label} for ${entry.title}`);
+  copy.addEventListener("click", () => { void copyFromButton(copy, code.textContent, "Copy"); });
+  row.append(name, code, copy);
+  return row;
+}
+
+function renderDictionaryMarkers(row, entry) {
+  const markers = installedDictionaryMarkers(dictionaries).get(entry.id);
+  const container = row.querySelector(".dict-markers");
+  const defines = entry.termCount > 0 || entry.kanjiCount > 0;
+  container.replaceChildren(...DICTIONARY_MARKER_ROWS
+    .filter(([kind]) => (kind === "glossary" ? defines : entry.frequencyCount > 0))
+    .map(([kind, label, buttonClass]) => dictionaryMarkerRow(entry, label, markers[kind], buttonClass)));
+  container.hidden = container.children.length === 0;
+}
+
 function updateItemById(current, id, update) {
   const index = current.findIndex((entry) => entry.id === id);
   if (index < 0) {
@@ -366,6 +408,7 @@ function focusedManagementControl() {
       "dict-update-check",
       "dict-update",
       "dict-update-schedule",
+      ...DICTIONARY_MARKER_ROWS.map(([, , buttonClass]) => buttonClass),
       "dict-remove",
     ].find((name) => active.classList.contains(name));
     return controlClass
@@ -674,6 +717,7 @@ function renderDictionaryRow(template, entry, index) {
   row.querySelector(".dict-metadata").textContent = isManagedCustomDictionary(entry)
     ? `Managed · always enabled and first · ${metadata}`
     : metadata;
+  renderDictionaryMarkers(row, entry);
   bindDictionaryUpdate(row, entry);
 
   bindDictionaryAlias(row, entry);

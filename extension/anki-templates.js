@@ -73,16 +73,6 @@ const MARKER_DESCRIPTIONS = {
   "sentence-audio": "Netflix, YouTube or Crunchyroll subtitle line's audio",
   gif: "Netflix, YouTube or Crunchyroll subtitle line's animation in the selected format, otherwise the page screenshot",
 };
-const DYNAMIC_MARKER_OPTIONS = [
-  ["single-glossary-DICTIONARY", "Definitions from one dictionary; replace DICTIONARY with its marker name"],
-  ["single-glossary-DICTIONARY-brief", "Brief definitions from one dictionary"],
-  ["single-glossary-DICTIONARY-no-dictionary", "Definitions from one dictionary without its name"],
-  ["single-glossary-DICTIONARY-plain", "Plain-text definitions from one dictionary"],
-  ["single-glossary-DICTIONARY-plain-no-dictionary", "Plain-text definitions from one dictionary without its name"],
-  ["single-glossary-id--PACKAGE-ID", "Definitions selected by the dictionary package ID"],
-  ["single-frequency-DICTIONARY", "Formatted values from one frequency dictionary"],
-  ["single-frequency-number-DICTIONARY", "Numeric value from one frequency dictionary"],
-];
 export const ANKI_TEMPLATE_MARKERS = Object.freeze([...CORE_MARKERS, ...MARKER_ALIASES.keys()]);
 // What a marker needs of the edited profile's language (docs/languages.md 7.1,
 // 12). Settings offers it only where the language has it; a saved template
@@ -105,11 +95,6 @@ export const ANKI_TEMPLATE_MARKER_OPTIONS = Object.freeze([
     marker,
     value: `{${marker}}`,
     description: `Legacy spelling of {${canonical}}`,
-  })),
-  ...DYNAMIC_MARKER_OPTIONS.map(([marker, description]) => Object.freeze({
-    marker,
-    value: `{${marker}}`,
-    description,
   })),
 ]);
 const MARKERS = new Set([...CORE_MARKERS.map(marker => marker.toLowerCase()), ...MARKER_ALIASES.keys()]);

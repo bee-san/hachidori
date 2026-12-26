@@ -16,6 +16,54 @@ import { hoverForPopup, popupReader } from "./popup-reader.mjs";
 import { hover, popup, tab } from "./reader.mjs";
 import { browser, extensionId, installMediaArchive, interceptFetches, makeAudioWav, page } from "./session.mjs";
 
+// Settings → Anki as a reader uses it: type part of a dictionary's name in the
+// Back field and click its entry. Renaming the dictionary while the list is open
+// must reach the list and leave the field alone. `details` is the marker the
+// dictionary's Details shows.
+async function chooseDictionaryMarker(browser, settings, title) {
+  const rename = displayName => settings.evaluate(async ({ title, displayName }) => {
+    const { dictionaryState } = await chrome.storage.local.get("dictionaryState");
+    const reply = await chrome.runtime.sendMessage({ target: "hoshidicts-worker", type: "hd_state_cas",
+      baseRevision: dictionaryState.revision, groups: dictionaryState.groups,
+      dictionaries: dictionaryState.dictionaries.map(entry => (entry.title === title ? { ...entry, displayName } : entry)) });
+    if (!reply.ok) throw new Error(reply.error);
+  }, { title, displayName });
+  const back = '#anki-templates [data-anki-field="Back"]';
+  const entry = `${back} .anki-marker-option:not([hidden]):has(.anki-marker-dictionary)`;
+  const listed = name => page.waitForFunction((selector, name) => [...document.querySelectorAll(`${selector} bdi`)]
+    .some(node => node.textContent === name), { polling: 100 }, entry, name);
+  const page = await browser.newPage();
+  try {
+    await page.goto(`${settings.url().split("#")[0]}#anki`, { waitUntil: "domcontentloaded" });
+    await page.bringToFront();
+    await page.waitForFunction(selector => document.querySelector(`${selector} textarea`)
+      && document.getElementById("anki-status").textContent.includes("configuration ready"), { polling: 100 }, back);
+    // The name as it reads aloud: its hyphens may be typed as spaces.
+    await page.type(`${back} textarea`, title.replaceAll("-", " "));
+    await listed(title);
+    const typed = await page.$$eval(`${back} .anki-marker-option:not([hidden])`,
+      options => options.map(option => option.getAttribute("aria-label")));
+    await page.$eval(`${back} textarea`, node => node.setSelectionRange(3, 3));
+    await rename("Renamed while open");
+    await listed("Renamed while open");
+    const renamed = await page.$eval(entry, node => ({ name: node.querySelector("bdi").textContent, marker: node.dataset.marker,
+      focused: document.activeElement === node.closest(".anki-marker-combobox").querySelector("textarea"),
+      caret: document.activeElement.selectionStart }));
+    await rename(null);
+    await listed(title);
+    await page.click(entry);
+    const value = await page.$eval(`${back} textarea`, node => node.value);
+    await page.waitForFunction(async value => (await chrome.storage.local.get("options")).options.anki.fieldTemplates.Back.value === value,
+      { polling: 100 }, value);
+    const details = await page.evaluate(title => [...document.querySelectorAll(".dict-row")]
+      .find(row => row.querySelector(".dict-title").textContent === title).querySelector(".dict-marker code").textContent, title);
+    return { typed, renamed, value, details };
+  } finally {
+    await page.close();
+    await settings.bringToFront();
+  }
+}
+
 async function checkAnkiSubmission(settings, browser, tab, popup) {
   const original = await settings.evaluate(async () => (await chrome.storage.local.get("options")).options);
   const screenshotDictionary = "screenshot-mining-layout";
@@ -205,6 +253,27 @@ async function checkAnkiSubmission(settings, browser, tab, popup) {
         && JSON.stringify(markerTemplateAfter) === JSON.stringify(savedMarkerTemplate),
       JSON.stringify({ markerDictionary, markerPackageId: markerPackage.id, markerAdded,
         fields: markerNote, savedMarkerTemplate, markerTemplateAfter }));
+
+    await configure(false, { fieldTemplates: {
+      Front: { value: "{expression} chosen-dictionary", overwriteMode: "overwrite" },
+      Back: { value: "", overwriteMode: "overwrite" }, Audio: { value: "{glossary}", overwriteMode: "overwrite" },
+    } });
+    const choice = await chooseDictionaryMarker(browser, settings, screenshotDictionary);
+    const { dictionaries } = await settings.evaluate(async () => (await chrome.storage.local.get("dictionaryState")).dictionaryState);
+    const chosenAdded = await operation("hd_anki_submit", { ...request,
+      dictionaryIds: Object.fromEntries(dictionaries.map(entry => [entry.title, entry.id])),
+      configKey: (await operation("hd_anki_status")).configKey });
+    const chosenNote = notes.get(chosenAdded.noteId);
+    const chosenId = dictionaries.find(entry => entry.title === screenshotDictionary).id;
+    check("Choosing an installed dictionary in the Anki marker list fills the field with that dictionary only",
+      choice.typed.length === 1 && choice.typed[0] === `${screenshotDictionary}: Definitions`
+        && choice.value === `{single-glossary-id--${chosenId}}` && choice.details === choice.value
+        && choice.renamed.name === "Renamed while open" && choice.renamed.marker === "{single-glossary-renamed-while-open}"
+        && choice.renamed.focused && choice.renamed.caret === 3
+        && chosenAdded.state === "added" && chosenAdded.warnings.length === 0
+        && chosenNote.Audio.includes("A second dictionary card") && chosenNote.Audio.includes("Chinese characters")
+        && chosenNote.Back.includes("A second dictionary card") && !chosenNote.Back.includes("Chinese characters"),
+      JSON.stringify({ choice, chosenId, chosenAdded, chosenNote }));
 
     await configure(false, { fieldTemplates: {
       Front: { value: "{expression} pitch-graphs", overwriteMode: "overwrite" },

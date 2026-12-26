@@ -19,7 +19,7 @@ function showAnkiSection(window) {
   window.document.getElementById("anki").hidden = false;
 }
 
-function fixture(t, capabilities, readOwnerKey = () => "") {
+function fixture(t, capabilities, readOwnerKey = () => "", readDictionaries = undefined) {
   const dom = new JSDOM(readFileSync(new URL("../extension/settings.html", import.meta.url), "utf8"), { runScripts: "outside-only" });
   const { window } = dom;
   showAnkiSection(window);
@@ -29,6 +29,7 @@ function fixture(t, capabilities, readOwnerKey = () => "") {
   const controller = createAnkiSettingsController({ document: window.document, readConfig: () => config,
     capabilities,
     readOwnerKey,
+    readDictionaries,
     editConfig(value) { config = value; edits.push(value); },
     send(type, fields) { return new Promise(resolve => sent.push({ type, ...fields, resolve })); } });
   const el = id => window.document.getElementById(id);
@@ -469,6 +470,149 @@ test("field marker comboboxes expose every option and preserve free-form input a
   control.dispatchEvent(new f.window.CompositionEvent("compositionend", { bubbles: true, data: "日本語" }));
   assert.equal(f.read().fieldTemplates.Front.value, "composition: 日本語\t");
   assert.equal(control.value, "composition: 日本語\t");
+});
+
+const library = (...entries) => entries.map(([number, title, patch]) => ({ id: `${number}`.repeat(32), title, displayName: null,
+  enabled: true, termCount: 1, kanjiCount: 0, frequencyCount: 0, ...patch }));
+
+function markerList(f, field) {
+  const owner = row(f, field);
+  const control = editor(f, field);
+  const all = () => [...owner.querySelectorAll('[role="option"]')];
+  const visible = () => all().filter(option => !option.hidden);
+  return { owner, control, all, visible,
+    open: () => owner.querySelector(".anki-marker-combobox-toggle").click(),
+    markers: () => visible().map(option => option.dataset.marker),
+    type(value, caret = value.length) {
+      control.focus();
+      control.value = value;
+      control.setSelectionRange(caret, caret);
+      control.dispatchEvent(new f.window.InputEvent("input", { bubbles: true, inputType: "insertText" }));
+      return visible().map(option => option.dataset.marker);
+    },
+    active: () => all().find(option => option.id === control.getAttribute("aria-activedescendant")) };
+}
+
+test("the marker list offers the installed dictionaries by name and inserts a marker that works as it is", async t => {
+  const dictionaries = library([1, "言ノ果テ ことば"], [2, "Jitendex.org [2026-08-11]", { displayName: "Jitendex", enabled: false }],
+    [3, "JPDB v2.2", { termCount: 0, frequencyCount: 1 }], [4, "Pitch only", { termCount: 0 }],
+    [5, "Both kinds", { frequencyCount: 1 }]);
+  const f = fixture(t, undefined, undefined, () => dictionaries);
+  f.adopt({ model: "A", fieldTemplates: { Front: { value: "", overwriteMode: "coalesce" } } });
+  discovery(f.sent[0]);
+  await tick();
+  const list = markerList(f, "Front");
+  const id = number => `${number}`.repeat(32);
+  const offered = [`{single-glossary-id--${id(1)}}`, "{single-glossary-jitendex}", `{single-glossary-id--${id(5)}}`,
+    "{single-frequency-jpdb-v22}", "{single-frequency-number-jpdb-v22}",
+    "{single-frequency-both-kinds}", "{single-frequency-number-both-kinds}"];
+  list.open();
+  assert.deepEqual(list.all().map(option => option.dataset.marker),
+    [...ANKI_TEMPLATE_MARKER_OPTIONS.map(option => option.value), ...offered]);
+  assert.equal(list.all().some(option => /DICTIONARY|PACKAGE-ID/u.test(option.textContent)), false);
+  assert.equal(list.owner.querySelector(".anki-marker-no-dictionaries").hidden, true);
+  const entries = list.all().slice(-offered.length);
+  assert.deepEqual(entries.map(option => option.getAttribute("aria-label")), ["言ノ果テ ことば: Definitions",
+    "Jitendex: Definitions (disabled)", "Both kinds: Definitions", "JPDB v2.2: Frequency", "JPDB v2.2: Frequency as a number",
+    "Both kinds: Frequency", "Both kinds: Frequency as a number"]);
+  assert.deepEqual(entries.map(option => option.querySelector("code").textContent), offered, "each entry shows its whole marker");
+
+  // By the name shown, with its space; by title; and by a marker made by hand.
+  for (const typed of ["言ノ果テ ことば", "{言ノ果テ こ", "ことば", "{single-glossary-言ノ果テ-ことば", "{single-glossary-言ノ果テ ことば"]) {
+    assert.deepEqual(list.type(typed), [offered[0]], typed);
+  }
+  assert.deepEqual(list.type("jitendex.org [2026"), [offered[1]]);
+  assert.deepEqual(list.type("JITENDEX"), [offered[1]]);
+  // The placeholder that guides write lists everything it can stand for.
+  assert.deepEqual(list.type("{single-glossary-DICTIONARY}", 20), offered.slice(0, 3));
+
+  list.type("言ノ果テ ことば");
+  list.control.dispatchEvent(new f.window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  assert.equal(f.read().fieldTemplates.Front.value, offered[0], "the typed name gives way to the marker");
+  assert.equal(list.owner.querySelector(".anki-template-error").textContent, "");
+
+  // Free text around a name is not a name.
+  assert.equal(list.type("From 言ノ果テ ことば: ").length, ANKI_TEMPLATE_MARKER_OPTIONS.length + offered.length);
+});
+
+test("the other forms of a dictionary's definitions are listed only when the typed text asks for one", async t => {
+  const dictionaries = library([1, "First"], [2, "Second plain"]);
+  const f = fixture(t, undefined, undefined, () => dictionaries);
+  f.adopt({ model: "A", fieldTemplates: { Front: { value: "", overwriteMode: "coalesce" } } });
+  discovery(f.sent[0]);
+  await tick();
+  const list = markerList(f, "Front");
+  const marker = (number, ending = "") => `{single-glossary-id--${`${number}`.repeat(32)}${ending}}`;
+  assert.deepEqual(list.type("first"), ["{glossary-first}", "{glossary-first-brief}", "{glossary-first-no-dictionary}", marker(1)]);
+  assert.deepEqual(list.type("{single-glossary-first-brief"), [marker(1, "-brief")]);
+  assert.deepEqual(list.type("{single-glossary-first-plain"), [marker(1, "-plain"), marker(1, "-plain-no-dictionary")]);
+  assert.deepEqual(list.type("second plain"), [marker(2)], "a word of the name asks for the dictionary, not its variant");
+  assert.deepEqual(list.type("second plain-no-dictionary"), [marker(2, "-no-dictionary")]);
+  assert.deepEqual(list.type("{b").filter(value => value.includes("id--")), []);
+});
+
+test("two dictionaries with one Display name are told apart by their titles", async t => {
+  const dictionaries = library([1, "Kotoba old", { displayName: "Kotoba" }], [2, "Kotoba new", { displayName: "Kotoba", enabled: false }]);
+  const f = fixture(t, undefined, undefined, () => dictionaries);
+  f.adopt({ model: "A", fieldTemplates: { Front: { value: "", overwriteMode: "coalesce" } } });
+  discovery(f.sent[0]);
+  await tick();
+  const list = markerList(f, "Front");
+  assert.deepEqual(list.type("kotoba"), dictionaries.map(({ id }) => `{single-glossary-id--${id}}`));
+  assert.deepEqual(list.visible().map(option => option.getAttribute("aria-label")),
+    ["Kotoba: Definitions from Kotoba old", "Kotoba: Definitions from Kotoba new (disabled)"]);
+});
+
+test("without definitions to offer the marker list says so, and a saved placeholder stays as typed", async t => {
+  const saved = "{single-glossary-DICTIONARY}";
+  const f = fixture(t, undefined, undefined, () => []);
+  f.adopt({ model: "A", fieldTemplates: { Front: { value: saved, overwriteMode: "coalesce" } } });
+  discovery(f.sent[0]);
+  await tick();
+  const list = markerList(f, "Front");
+  const note = list.owner.querySelector(".anki-marker-no-dictionaries");
+  list.open();
+  assert.equal(note.hidden, false);
+  assert.match(note.textContent, /^No installed dictionary has definitions\. Import one in Dictionaries/u);
+  assert.match(list.owner.querySelector('[role="status"]').textContent, /No installed dictionary has definitions/u);
+  assert.deepEqual(list.markers(), ANKI_TEMPLATE_MARKER_OPTIONS.map(option => option.value));
+  assert.deepEqual(list.type(saved, 20), []);
+  assert.equal(note.hidden, false);
+  assert.equal(list.owner.querySelector(".anki-marker-empty").hidden, true);
+  list.type("{expr");
+  assert.equal(note.hidden, true);
+  list.type(saved);
+  assert.equal(f.read().fieldTemplates.Front.value, saved);
+});
+
+test("an open marker list follows the library without moving focus, the caret or the highlighted dictionary", async t => {
+  let dictionaries = library([1, "Alpha"], [2, "Beta"]);
+  const f = fixture(t, undefined, undefined, () => dictionaries);
+  f.adopt({ model: "A", fieldTemplates: { Front: { value: "", overwriteMode: "coalesce" } } });
+  discovery(f.sent[0]);
+  await tick();
+  const list = markerList(f, "Front");
+  const names = () => list.visible().map(option => option.querySelector("bdi")?.textContent).filter(Boolean);
+  list.type("{single-glossary-", 5);
+  list.control.dispatchEvent(new f.window.KeyboardEvent("keydown", { key: "End", bubbles: true, cancelable: true }));
+  assert.equal(list.active().querySelector("bdi").textContent, "Beta");
+  const edits = f.edits.length;
+
+  dictionaries = library([3, "Gamma"], [1, "Alpha"], [2, "Beta", { displayName: "Renamed" }]);
+  f.controller.render();
+  assert.deepEqual(names(), ["Gamma", "Alpha", "Renamed"]);
+  assert.equal(list.active().querySelector("bdi").textContent, "Renamed");
+  assert.equal(list.active().dataset.marker, "{single-glossary-renamed}");
+  assert.equal(f.window.document.activeElement, list.control);
+  assert.equal(list.control.selectionStart, 5);
+  assert.equal(list.control.value, "{single-glossary-");
+
+  dictionaries = library([3, "Gamma"], [1, "Alpha"]);
+  f.controller.render();
+  assert.deepEqual(names(), ["Gamma", "Alpha"]);
+  assert.equal(list.active().querySelector("bdi").textContent, "Gamma", "a removed dictionary's highlight goes to the first entry");
+  assert.equal(f.window.document.activeElement, list.control);
+  assert.equal(f.edits.length, edits, "the library's changes write nothing");
 });
 
 test("case-only field refresh preserves the focused template row and subsequent edits target its current name", async t => {

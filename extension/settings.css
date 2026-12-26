@@ -1226,6 +1226,25 @@ input:is(.dict-enabled, .dict-kanji-click-only, .audio-enabled, .keybind-enabled
 .dict-memory {
   flex-basis: 100%;
 }
+.dict-markers {
+  flex-basis: 100%;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  color: var(--text-dim);
+  font-size: var(--font-caption);
+}
+.dict-marker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.dict-marker code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
 .dict-schedule,
 .dict-kanji-click {
   flex-basis: 100%;
@@ -2116,11 +2135,18 @@ textarea {
 }
 .anki-marker-option code {
   width: fit-content;
+  overflow-wrap: anywhere;
   padding: 0;
   background: transparent;
   color: inherit;
 }
-.anki-marker-option span {
+.anki-marker-dictionary {
+  overflow-wrap: anywhere;
+}
+.anki-marker-dictionary + code {
+  font-size: var(--font-caption);
+}
+.anki-marker-hint {
   color: var(--text-dim);
   font-size: var(--font-caption);
 }
@@ -2129,7 +2155,7 @@ textarea {
   outline-offset: -2px;
   background: var(--accent-soft);
 }
-.anki-marker-empty {
+.anki-marker-message {
   padding: 10px;
   color: var(--text-dim);
   font-size: var(--font-caption);
@@ -2170,6 +2196,9 @@ textarea {
   margin: 0;
   padding-top: 12px;
   border-top: 1px solid var(--border);
+}
+.anki-marker-reference > p + p {
+  margin-top: 8px;
 }
 .anki-audio-status {
   overflow-wrap: anywhere;
