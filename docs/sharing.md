@@ -385,6 +385,20 @@ the installed dictionaries and `GET /dictionaries/<id>` downloads one as the
 archive **Backup & restore** accepts, so another app on the network can copy a
 library instead of only sending lookups.
 
+`/ankiFields` takes the same markers for one dictionary as **Settings → Anki**,
+so these work in backfill-anki-yomitan too:
+
+- `{single-glossary-NAME}`, where `NAME` is the dictionary's title or its
+  Display name with spaces written as hyphens and other punctuation left out:
+  `言ノ果テ ことば` is `{single-glossary-言ノ果テ-ことば}`. Typed with the space,
+  it gives an empty field.
+- `{single-glossary-id--PACKAGE-ID}`, where `PACKAGE-ID` is the package ID in
+  the dictionary's Details under **Settings → Dictionaries**.
+
+The field also stays empty when that dictionary has no entry for the result the
+API returns. Set backfill's Reading Field: without it, backfill asks for the
+first result only, which can be another reading of the word.
+
 Relay v0.0.5 adds Yomitan's `/ankiCardFormats`: the **Settings → Anki**
 Templates as Yomitan card formats, in Template order, so the first is the
 Template the popup's Anki button uses. Each format carries the deck, the note
@@ -435,7 +449,8 @@ The extension smoke suite's sharing-host and sharing-client stages cover the
 service worker's side against fake sockets. `node test/chrome-sharing.mjs`
 runs two real Chromes: the host imports a fixture, handles a simulated failed
 add-on download, then retries the actual pinned GitHub release from Settings
-and runs its relay with its API, which is asked for lookups, Anki fields,
+and runs its relay with its API, which is asked for lookups, Anki fields
+(one dictionary's title and package-ID markers among them),
 card formats, tokenizing and a dictionary download over HTTP. The second browser links,
 looks a word up, edits shared state, runs Settings discovery/setup checks, captures a page-local JPEG and
 mines it through a mocked host AnkiConnect while a healthy client endpoint
