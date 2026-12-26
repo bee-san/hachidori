@@ -1707,8 +1707,13 @@ async function checkDesignPreview(page) {
     await page.setViewport({ width: 320, height: 900 });
     await page.select("#preview-size", "fit");
     // As on a real 320px screen, the popup shrinks to the window, and its text stays readable.
-    await page.waitForFunction(() => document.getElementById("design-preview").getBoundingClientRect().width
-      <= document.getElementById("preview-viewport").clientWidth + 1);
+    // The frame narrows first; the popup follows on the frame's own resize event.
+    await page.waitForFunction(() => {
+      const frame = document.getElementById("design-preview");
+      const popup = frame.contentDocument.getElementById("preview-host").shadowRoot.querySelector(".gsm-hoshidicts-popup");
+      return frame.getBoundingClientRect().width <= document.getElementById("preview-viewport").clientWidth + 1
+        && popup.getBoundingClientRect().width <= frame.clientWidth;
+    });
     const narrow = await geometry();
     const phone = await page.browser().newPage();
     await phone.setViewport({ width: 320, height: 900 });
