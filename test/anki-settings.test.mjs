@@ -551,6 +551,18 @@ test("the other forms of a dictionary's definitions are listed only when the typ
   assert.deepEqual(list.type("{b").filter(value => value.includes("id--")), []);
 });
 
+test("two dictionaries with one Display name are told apart by their titles", async t => {
+  const dictionaries = library([1, "Kotoba old", { displayName: "Kotoba" }], [2, "Kotoba new", { displayName: "Kotoba", enabled: false }]);
+  const f = fixture(t, undefined, undefined, () => dictionaries);
+  f.adopt({ model: "A", fieldTemplates: { Front: { value: "", overwriteMode: "coalesce" } } });
+  discovery(f.sent[0]);
+  await tick();
+  const list = markerList(f, "Front");
+  assert.deepEqual(list.type("kotoba"), dictionaries.map(({ id }) => `{single-glossary-id--${id}}`));
+  assert.deepEqual(list.visible().map(option => option.getAttribute("aria-label")),
+    ["Kotoba: Definitions from Kotoba old", "Kotoba: Definitions from Kotoba new (disabled)"]);
+});
+
 test("without definitions to offer the marker list says so, and a saved placeholder stays as typed", async t => {
   const saved = "{single-glossary-DICTIONARY}";
   const f = fixture(t, undefined, undefined, () => []);

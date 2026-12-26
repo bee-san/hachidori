@@ -34,12 +34,18 @@ const DICTIONARIES_NOTE_OPTION = { search: searchTerms(GLOSSARY_PLACEHOLDERS) };
 // the definitions markers, listed only while the typed text asks for one.
 function dictionaryMarkerOptions(dictionaries) {
   const markers = installedDictionaryMarkers(dictionaries);
+  const nameOf = ({ displayName, title }) => displayName || title;
+  const names = dictionaries.map(nameOf);
+  const shared = new Set(names.filter((name, index) => names.indexOf(name) !== index));
+  // A name two dictionaries share is told apart by the title.
+  const describe = (dictionary, description) => [description, shared.has(nameOf(dictionary)) ? `from ${dictionary.title}` : "",
+    dictionary.enabled === false ? "(disabled)" : ""].filter(Boolean).join(" ");
   const option = (dictionary, key, name, description, terms) => ({
     key: `${dictionary.id} ${key}`,
     marker: name,
     value: `{${name}}`,
-    dictionary: dictionary.displayName || dictionary.title,
-    description: dictionary.enabled === false ? `${description} (disabled)` : description,
+    dictionary: nameOf(dictionary),
+    description: describe(dictionary, description),
     search: searchTerms([dictionary.title, dictionary.displayName, ...terms]),
   });
   const glossaryOption = (dictionary, ending) => option(dictionary, `glossary${ending}`, `${markers.get(dictionary.id).glossary}${ending}`,
