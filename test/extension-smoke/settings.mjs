@@ -195,6 +195,7 @@ async function settingsNavigationStage() {
         && columns.closest("section").id === "design"
         && document.getElementById("opt-scan-length").closest("section").id === "lookup"
         && updates.at(-1)?.popupColumns === 2 && requests.length === beforeEdit
+        && document.getElementById("popup-columns-hint").textContent === "Shows definition cards side by side, in up to 2 columns."
         && document.getElementById("options-status").closest("section").id === "design";
       await until(() => requests.length > beforeEdit);
       pendingSave({ ok: false, conflict: true, error: "Settings changed elsewhere.", options: storedOptions });
@@ -205,7 +206,8 @@ async function settingsNavigationStage() {
       document.getElementById("options-use-saved").click();
       const beforeReturn = requests.length;
       await navigate("design");
-      design &&= updates.at(-1)?.popupColumns === 1 && requests.length === beforeReturn;
+      design &&= updates.at(-1)?.popupColumns === 1 && requests.length === beforeReturn
+        && document.getElementById("popup-columns-hint").textContent === "Shows definitions in one column.";
     }
     const resumeLink = document.getElementById("setup-resume");
     let resume = resumeLink.hidden && resumeLink.getAttribute("href") === "startup.html"

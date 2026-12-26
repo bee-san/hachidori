@@ -333,6 +333,11 @@ function renderDefinitionGroups() {
   }
 }
 
+function renderPopupColumnsHint() {
+  element("popup-columns-hint").textContent = options.popupColumns === 1 ? "Shows definitions in one column."
+    : `Shows definition cards side by side, in up to ${options.popupColumns} columns.`;
+}
+
 function renderFrequencyOrder() {
   const order = element("opt-frequency-order");
   if (order !== document.activeElement) order.value = options.frequencyOrder;
@@ -592,6 +597,7 @@ function renderOptions() {
   if (imageHoverPreview !== document.activeElement) imageHoverPreview.value = options.imageHoverPreview;
   const glossaryLayout = element("opt-glossary-layout");
   if (glossaryLayout !== document.activeElement) glossaryLayout.value = options.glossaryLayoutMode;
+  renderPopupColumnsHint();
   renderActivationControls();
   renderFrequencyOrder();
   renderKanjiChoices();
@@ -618,6 +624,7 @@ function attachOptionHandlers() {
     input.addEventListener("change", () => {
       options[field.key] = clampOption(field.key, input.value);
       input.value = String(options[field.key]);
+      if (field.key === "popupColumns") renderPopupColumnsHint();
       writeOptions();
     });
   }

@@ -460,5 +460,11 @@
       definitionReveal.sync();
     }
   } };
+  // Settings narrows the scene with its own window and opens it from a closed disclosure.
+  window.addEventListener("resize", () => {
+    if (!state) return;
+    positionPopup();
+    view.scheduleMasonry();
+  });
   window.addEventListener("pagehide", () => { clearSampleBlurTimer(); customStyle.destroy(); appearance.destroy(); view.destroy(); }, { once: true });
 }());

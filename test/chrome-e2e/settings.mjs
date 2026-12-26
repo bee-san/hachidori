@@ -1706,13 +1706,22 @@ async function checkDesignPreview(page) {
     const actual = await geometry();
     await page.setViewport({ width: 320, height: 900 });
     await page.select("#preview-size", "fit");
+    // As on a real 320px screen, the popup shrinks to the window, and its text stays readable.
     await page.waitForFunction(() => document.getElementById("design-preview").getBoundingClientRect().width
       <= document.getElementById("preview-viewport").clientWidth + 1);
     const narrow = await geometry();
+    const phone = await page.browser().newPage();
+    await phone.setViewport({ width: 320, height: 900 });
+    await phone.goto(`${page.url().split("#")[0]}#design`, { waitUntil: "domcontentloaded" });
+    await phone.waitForFunction(() => document.getElementById("design-preview"), { polling: 100 });
+    const startsClosed = await phone.$eval("#design-preview-disclosure", details => !details.open);
+    await phone.close();
+    await page.bringToFront();
     check("Design fits the popup without changing its actual dimensions and keeps narrow Settings scrollable",
-      [fit, actual, narrow].every(value => value.width === 560 && value.height === 420 && !value.overflow && value.retained)
+      [fit, actual].every(value => value.width === 560 && value.height === 420) && narrow.width === 308 && narrow.height === 420
+        && [fit, actual, narrow].every(value => !value.overflow && value.retained)
         && fit.scale < 1 && fit.frameWidth <= fit.available + 1 && actual.scale === 1 && actual.localOverflow
-        && narrow.scale < fit.scale, JSON.stringify({ fit, actual, narrow }));
+        && narrow.scale > 0.75 && startsClosed, JSON.stringify({ fit, actual, narrow, startsClosed }));
     await page.setViewport({ width: 1280, height: 900 });
     await checkDesignAppearance(page, frame);
     await checkToolbarPreview(page, frame);

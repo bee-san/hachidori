@@ -925,20 +925,23 @@
                     </span>
                     <span class="field-hint">Text stays opaque.</span>
                   </label>
-                  <label class="field">
-                    <span class="field-label">Width</span>
-                    <span class="input-suffix">
-                      <input id="opt-popup-width" type="number" min="280" max="1200" step="1" />
-                      <span class="suffix">px</span>
-                    </span>
-                  </label>
-                  <label class="field">
-                    <span class="field-label">Height</span>
-                    <span class="input-suffix">
-                      <input id="opt-popup-height" type="number" min="200" max="900" step="1" />
-                      <span class="suffix">px</span>
-                    </span>
-                  </label>
+                  <div class="field-pair">
+                    <label class="field">
+                      <span class="field-label">Popup width</span>
+                      <span class="input-suffix">
+                        <input id="opt-popup-width" type="number" min="280" max="1200" step="1" aria-describedby="popup-size-hint" />
+                        <span class="suffix">px</span>
+                      </span>
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Popup height</span>
+                      <span class="input-suffix">
+                        <input id="opt-popup-height" type="number" min="200" max="900" step="1" aria-describedby="popup-size-hint" />
+                        <span class="suffix">px</span>
+                      </span>
+                    </label>
+                    <p class="field-hint" id="popup-size-hint">Popups shrink to fit smaller windows.</p>
+                  </div>
                 </div>
                 <label class="field">
                   <span class="field-label">Scale</span>
@@ -948,7 +951,6 @@
                   </span>
                   <span class="field-hint">Scale the whole popup, including text and controls. 100% is the default.</span>
                 </label>
-                <p class="field-hint">Popups shrink to fit smaller windows.</p>
                 <label class="field" data-design-setting="popupToolbarPosition" data-search-keywords="header">
                   <span class="field-label">Headword and toolbar position</span>
                   <select id="opt-popup-toolbar">
@@ -974,7 +976,7 @@
                       <option value="3">3 columns</option>
                       <option value="4">4 columns</option>
                     </select>
-                    <span class="field-hint">Arrange definition cards side by side.</span>
+                    <span class="field-hint" id="popup-columns-hint">Shows definitions in one column.</span>
                   </label>
                   <label class="field" data-design-setting="glossaryLayoutMode">
                     <span class="field-label">Compact glossaries</span>
@@ -1211,19 +1213,21 @@
               </div>
             </div>
             <section class="design-sample" aria-labelledby="design-preview-heading">
-              <div class="preview-heading">
-                <h2 id="design-preview-heading">Live preview</h2>
-                <label class="preview-size-label">View
-                  <select id="preview-size">
-                    <option value="fit">Scale to fit</option>
-                    <option value="actual">Actual size</option>
-                  </select>
-                </label>
-              </div>
-              <p class="field-hint">Try your popup over a game scene. These are sample entries; click a kanji to try its view. Notes are not saved.</p>
-              <div class="preview-viewport" id="preview-viewport">
-                <div id="preview-canvas"></div>
-              </div>
+              <details id="design-preview-disclosure" open>
+                <summary id="design-preview-heading">Live preview</summary>
+                <div class="preview-heading">
+                  <p class="field-hint">Try your popup over a game scene. These are sample entries; click a kanji to try its view. Notes are not saved.</p>
+                  <label class="preview-size-label">View
+                    <select id="preview-size">
+                      <option value="fit">Scale to fit</option>
+                      <option value="actual">Actual size</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="preview-viewport" id="preview-viewport">
+                  <div id="preview-canvas"></div>
+                </div>
+              </details>
             </section>
           </div>
         </section>

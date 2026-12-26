@@ -309,7 +309,7 @@ button,
 .brand-context {
   display: block;
   color: var(--text-dim);
-  font-size: var(--font-caption);
+  font-size: var(--font-small);
   font-weight: var(--weight-body);
   letter-spacing: normal;
 }
@@ -327,7 +327,7 @@ button,
   display: block;
   margin: 0 10px 14px;
   color: var(--text-dim);
-  font-size: var(--font-caption);
+  font-size: var(--font-small);
 }
 .settings-search { display: grid; gap: 6px; margin: 22px 10px 0; }
 /* Advanced → Languages (docs/languages.md 16.3): a language's name and its own
@@ -401,7 +401,7 @@ button,
   display: block;
   padding: 2px 10px 8px;
   color: var(--text-dim);
-  font-size: var(--font-caption);
+  font-size: var(--font-small);
   overflow-wrap: anywhere;
 }
 .engine-status {
@@ -410,7 +410,7 @@ button,
   padding-top: 20px;
   border-top: 1px solid var(--border);
   color: var(--text-dim);
-  font-size: var(--font-caption);
+  font-size: var(--font-small);
   overflow-wrap: anywhere;
 }
 .engine-status-failures {
@@ -421,7 +421,7 @@ button,
   border-left: 3px solid var(--error);
   list-style: none;
   color: var(--text-dim);
-  font-size: var(--font-caption);
+  font-size: var(--font-small);
   overflow-wrap: anywhere;
 }
 .engine-status-failure-title,
@@ -519,17 +519,28 @@ button,
   position: sticky;
   top: 24px;
   min-width: 0;
-  padding: 18px;
+  padding: 0 18px;
   border: 1px solid var(--border);
   border-radius: var(--radius-surface);
   background: var(--surface-sunken);
 }
+.design-sample details[open] { padding-bottom: 18px; }
+.design-sample summary {
+  padding: 12px 0;
+  font-size: var(--font-title);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
 .preview-heading {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 12px 24px;
   margin-bottom: 12px;
+}
+.preview-heading .field-hint {
+  flex: 1 1 260px;
+  margin: 0;
 }
 .preview-size-label {
   display: flex;
@@ -595,10 +606,11 @@ h1 {
  * the title, so a section stays the flex column it was.
  */
 .card {
+  --card-gap: 24px;
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: var(--card-gap);
   scroll-margin-top: 24px;
 }
 .card > .options-feedback-slot:has(#options-status.is-quiet) {
@@ -639,7 +651,7 @@ h2 {
 }
 .section-note,
 .editor-help {
-  font-size: var(--font-caption);
+  font-size: var(--font-small);
   line-height: 1.6;
 }
 .local-file-access h2 {
@@ -1586,6 +1598,15 @@ textarea {
   margin: 0;
   padding: 0 56px var(--row-padding) 0;
 }
+/* Design's column is narrow beside its preview: a switch sits next to its label. */
+.design-controls .lookup-enable {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.design-controls .lookup-enable + .field-hint {
+  padding-inline: 48px 0;
+}
 /* An option for the action beside it (Start over), so a checkbox, not a switch. */
 .check-row {
   display: flex;
@@ -1670,7 +1691,7 @@ textarea {
   --status-color: var(--error);
 }
 #anki {
-  gap: 16px;
+  --card-gap: 16px;
 }
 #anki .field-hint { margin: 0; }
 #anki .section-heading .card-head h1,
@@ -2217,29 +2238,40 @@ textarea {
   grid-row: 1 / 3;
   justify-self: end;
 }
+/* Two numbers that make one setting, with the hint both of them share. */
+.field-pair {
+  display: grid;
+  gap: 12px 16px;
+  padding: var(--row-padding) 0;
+  border-top: 1px solid var(--border);
+}
+.lookup-group .field-pair > .field {
+  padding: 0;
+  border-top: 0;
+}
+.field-pair > .field-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+}
 /*
- * In a narrow card (a phone, or Design beside its preview) a chooser or text
- * field goes under its label at full width, with its hint below it; a number
- * stays beside its label.
+ * In a narrow card (a phone, or Design beside its preview) every control goes
+ * under its label, with its hint below it.
  */
 @container (max-width: 560px) {
   .lookup-group .field:not(li *) {
-    grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: 16px;
-  }
-  .lookup-group .field:not(li *):has(select, textarea, input:is([type="text"], [type="url"], [type="password"], [type="search"])) {
     grid-template-columns: minmax(0, 1fr);
     row-gap: 6px;
   }
-  .lookup-group .field:not(li *):has(select, textarea, input:is([type="text"], [type="url"], [type="password"], [type="search"]))
-    > :not(.field-label, .field-hint) {
+  .lookup-group .field:not(li *) > :not(.field-label, .field-hint) {
     grid-column: 1;
     grid-row: 2;
     justify-self: stretch;
   }
-  .lookup-group .field:not(li *):has(select, textarea, input:is([type="text"], [type="url"], [type="password"], [type="search"]))
-    > .field-hint {
+  .lookup-group .field:not(li *) > .field-hint {
     grid-row: 3;
+  }
+  .field-pair {
+    grid-template-columns: repeat(2, minmax(0, 8em));
   }
 }
 .lookup-group input[type="number"] {
@@ -2256,15 +2288,33 @@ textarea {
 .field-hint,
 .suffix {
   color: var(--text-dim);
-  font-size: var(--font-caption);
+  font-size: var(--font-small);
 }
+/* A number and its unit are one field: the wrapper draws the box and its focus ring. */
 .input-suffix {
   display: flex;
   align-items: center;
-  gap: 8px;
+  width: fit-content;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
 }
 .input-suffix input {
   flex: 0 0 auto;
+  min-height: calc(var(--control-height) - 2px);
+  padding-inline-end: 6px;
+  border: 0;
+  background: none;
+}
+.input-suffix input:focus-visible {
+  outline: 0;
+}
+.input-suffix:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.suffix {
+  padding-inline-end: 10px;
 }
 .frequency-order-controls,
 .activation-input-controls,
@@ -2318,7 +2368,7 @@ textarea {
     display: block;
     grid-column: 1 / -1;
     color: var(--text-dim);
-    font-size: var(--font-caption);
+    font-size: var(--font-small);
     overflow-wrap: anywhere;
   }
   .setup-resume,
@@ -2363,9 +2413,16 @@ textarea {
   .lookup-enable + .field-hint {
     padding-right: 0;
   }
-  /* A long title and "Unsaved changes…" do not fit one row on a phone. */
+  /* A long title and "Unsaved changes…" do not fit one row on a phone, so the
+     quiet status fills the gap under the introduction: the negative margins
+     take back its own height and gap, and the section never moves for it. */
   .card > .options-feedback-slot:has(#options-status.is-quiet) {
     position: static;
+    display: grid;
+    align-content: center;
+    height: var(--card-gap);
+    margin-block: calc(-1 * var(--card-gap));
+    line-height: 16px;
   }
   .settings-sidebar {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -2376,7 +2433,13 @@ textarea {
     padding: 24px 16px 40px;
   }
   .design-sample {
-    padding: 14px;
+    padding: 0 14px;
+  }
+  /* The scene takes the card's whole width, so its text shrinks less. */
+  .preview-viewport {
+    margin-inline: -14px;
+    border-inline: 0;
+    border-radius: 0;
   }
   .library-empty {
     padding: 32px 16px;
