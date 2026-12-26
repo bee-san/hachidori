@@ -197,6 +197,7 @@ const PLANNED = [
   "Anki worker preflight is read-only and submission verifies a real-WASM result with scoped dictionary media",
   "Smaller Anki cards mines compact glossary HTML through the real offscreen path and uploads only the images it keeps",
   "Anki stable single-glossary aliases and package IDs render through the real offscreen path without rewriting mappings",
+  "Choosing an installed dictionary in the Anki marker list fills the field with that dictionary only",
   "Anki pitch dictionary variants export as self-contained SVG graphs in light, dark and styled cards",
   "Anki first-field audio is checked without uploads or playback and the exact chosen recording survives submission",
   "Anki {audio} in a non-first field uploads the selected pronunciation after the note is added",
