@@ -246,8 +246,8 @@ function designControls(document) {
     .map(node => node.matches("legend") ? `# ${node.textContent}`
       : (node.querySelector(".field-label") ?? node.querySelector("span")).textContent);
 }
-const CORE_DESIGN = ["# Appearance", "Theme", "Width", "Height", "Scale", "Highlight the word on the page"];
-const JL_DESIGN = ["# Appearance", "Theme", "Background opacity", "Width", "Height", "Scale", "Highlight the word on the page",
+const CORE_DESIGN = ["# Appearance", "Theme", "Popup width", "Popup height", "Scale", "Highlight the word on the page"];
+const JL_DESIGN = ["# Appearance", "Theme", "Background opacity", "Popup width", "Popup height", "Scale", "Highlight the word on the page",
   "# Definitions", "Clicked-kanji dictionary", "# Pitch accent", "Show pitch on the reading", "Pitch accent dictionary"];
 
 test("Design shows the core controls and only the settings the selected theme declares", t => {
@@ -258,12 +258,12 @@ test("Design shows the core controls and only the settings the selected theme de
     plain: CORE_DESIGN,
     nazeka: [...CORE_DESIGN, "# Definitions", "Clicked-kanji dictionary"],
     jl: JL_DESIGN,
-    bee: ["# Appearance", "Theme", "Background opacity", "Width", "Height", "Scale", "Highlight the word on the page",
+    bee: ["# Appearance", "Theme", "Background opacity", "Popup width", "Popup height", "Scale", "Highlight the word on the page",
       "# Definitions", "Compact glossaries", "Image source", "Image hover preview", "Clicked-kanji dictionary",
       "# Frequency labels", "Show frequency dictionary names", "Abbreviate large numbers (51.5k)", "Show frequency averages",
       "# Pitch accent", "Show pitch on the reading", "Pitch accent dictionary", "Reading pitch style", "# Custom buttons",
       "# Start from a ready-made button"],
-    crystal: ["# Appearance", "Theme", "Colours", "Background opacity", "Width", "Height", "Scale", "Highlight the word on the page",
+    crystal: ["# Appearance", "Theme", "Colours", "Background opacity", "Popup width", "Popup height", "Scale", "Highlight the word on the page",
       "# Definitions", "Compact glossaries", "Image source", "Image hover preview", "Clicked-kanji dictionary",
       "# Frequency labels", "Show frequency dictionary names", "Abbreviate large numbers (51.5k)", "Show frequency averages",
       "Show each dictionary's frequencies with the averages",

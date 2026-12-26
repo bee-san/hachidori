@@ -227,7 +227,7 @@ try {
   await settings.click(".theme-store-card:nth-child(3) button");
   await settings.waitForFunction(async () => (await chrome.storage.local.get("options")).options.popupTheme === "plain");
   assert.deepEqual(await storedOptions(), beforePlain, "choosing a theme writes only popupTheme");
-  assert.deepEqual(await designShown(), ["# Theme Store", "# Appearance", "Theme", "Width", "Height", "Scale",
+  assert.deepEqual(await designShown(), ["# Theme Store", "# Appearance", "Theme", "Popup width", "Popup height", "Scale",
     "Highlight the word on the page"], "Plain shows only the core Design controls");
   assert.equal(await settings.$eval("#popup-theme-hint", node => node.checkVisibility() && node.textContent),
     "Plain uses only the settings shown here. Your other Design settings are kept for Default.");

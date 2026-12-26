@@ -3169,6 +3169,8 @@ or a failed save. Other sections do not load or update the preview.
 
 The same-origin iframe and its resize observer are created only on first
 visiting Design; Library startup does not create even a blank browsing context.
+On a phone the preview starts closed, above the controls, and **Scale to fit**
+makes the scene no wider than the window, so the popup shrinks as a real one does.
 It contains a visual novel scene with Japanese dialogue and a shadow root using `render/popup.js`, `render/glossary.js`,
 and `render/reader.css`; the page uses the production `content.css` highlight.
 Four deterministic glossary cards demonstrate all retained column choices,

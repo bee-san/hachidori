@@ -8,7 +8,7 @@ Source attribution and the compatible text-receiver protocol remain intact.
 
 Lookup history and definition blur live in **Reading**. **Design** concentrates
 on appearance and definition presentation, with wider selectors, compact numeric
-rows and a live preview that is always shown. Reset Design preserves the Reading rules.
+rows and a live preview, which a phone shows closed above the controls. Reset Design preserves the Reading rules.
 Definition blur presents lookup count, mature Anki and frequency threshold as
 independent conditions, with one shared reveal policy.
 The selected lookup theme now colours the complete Settings document as well as
@@ -69,8 +69,8 @@ changed; "—" means the key was already unambiguous.
 | `audioAutoplay` | Audio | `#opt-audio-autoplay` | Automatically play the first lookup result | same | — |
 | `anki` | Anki | see below | — | — | — |
 | `experimental` | Advanced › Experimental features | `#experimental-features` | `EXPERIMENTAL_FEATURES` labels | — | One registry, rendered once |
-| `popupWidthPx` | Design › Appearance | `#opt-popup-width` | Width | — | — |
-| `popupHeightPx` | Design › Appearance | `#opt-popup-height` | Height | — | — |
+| `popupWidthPx` | Design › Appearance | `#opt-popup-width` | Popup width | — | Was "Width" |
+| `popupHeightPx` | Design › Appearance | `#opt-popup-height` | Popup height | — | Was "Height" |
 | `popupScalePercent` | Design › Appearance | `#opt-popup-scale` | Scale | — | — |
 | `popupOpacityPercent` | Design › Appearance | `#opt-popup-opacity` | Background opacity | — | — |
 | `sourceHighlightEnabled` | Design › Appearance | `#opt-source-highlight` | Highlight the word on the page | same | — |

@@ -1287,13 +1287,15 @@ function updateDesignPreview() {
     frame.addEventListener("load", updateDesignPreview);
     frame.src = "design-preview.html";
     element("preview-canvas").append(frame);
+    // On a phone the preview is above the controls, so it starts closed there.
+    element("design-preview-disclosure").open = window.innerWidth > 620;
     resizeDesignPreview();
     element("preview-size").addEventListener("change", resizeDesignPreview);
     if (typeof ResizeObserver === "function") {
       new ResizeObserver(resizeDesignPreview).observe(element("preview-viewport"));
     }
   }
-  if (frame.style.width !== `${options.popupWidthPx * options.popupScalePercent / 100 + 96}px`
+  if (frame.style.width !== `${designPreviewWidth()}px`
       || frame.style.height !== `${options.popupHeightPx * options.popupScalePercent / 100 + 216}px`) resizeDesignPreview();
   // The preview shows what the edited profile's popups show (docs/languages.md
   // 7.3, 11.5); the single-profile shape names no profile.
@@ -1301,10 +1303,17 @@ function updateDesignPreview() {
     ...(hasProfiles(storedOptionsRecord) ? [editedProfile] : []));
 }
 
+// A popup is never wider than its window, so Scale to fit shows a phone the
+// popup it would get instead of shrinking a wider one until it cannot be read.
+function designPreviewWidth() {
+  const width = options.popupWidthPx * options.popupScalePercent / 100 + 96;
+  return element("preview-size").value === "actual" ? width : Math.min(width, window.innerWidth);
+}
+
 function resizeDesignPreview() {
   const viewport = element("preview-viewport");
   const frame = element("design-preview");
-  const width = options.popupWidthPx * options.popupScalePercent / 100 + 96;
+  const width = designPreviewWidth();
   const height = options.popupHeightPx * options.popupScalePercent / 100 + 216;
   const scale = element("preview-size").value === "actual" ? 1 : Math.min(1, viewport.clientWidth / width);
   frame.style.width = `${width}px`;
