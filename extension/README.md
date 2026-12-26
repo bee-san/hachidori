@@ -100,7 +100,8 @@ stores it as `rank-based` when its values are ranks (#684).
   breaks before it becomes the Anki sentence, the Note prefill and the `%s`
   of a custom link.
 - **Anki.** `anki.js` is the AnkiConnect gateway and `anki-setup.js`
-  recognises an existing mining setup. `anki-templates.js`, `anki-values.js`,
+  recognises an existing mining setup. `anki-dictionary-markers.js` names one
+  dictionary in a marker, for mining and Settings. `anki-templates.js`, `anki-values.js`,
   `anki-glossary.js`, `anki-pitch.js`, `anki-resources.js` and `anki-audio.js` build the note
   fields and media; the rich glossary fields carry Yomitan's structured-content
   class rules inline. While Anki → Smaller Anki cards is on,
