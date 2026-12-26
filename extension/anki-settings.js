@@ -1,12 +1,67 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { ankiAvailability } from "./anki.js";
 import { ankiSetupFamily } from "./anki-setup.js";
+import { GLOSSARY_VARIANTS, installedDictionaryMarkers, writtenGlossaryMarkers } from "./anki-dictionary-markers.js";
 import { ANKI_MARKER_REQUIREMENTS, ANKI_TEMPLATE_MARKER_OPTIONS, ankiFieldNames, ankiMappedFieldNames, ankiTemplateErrors, applyAnkiPreset, resolveAnkiTemplates } from "./anki-templates.js";
 import { reorderSettingsRows, setStatusOutput } from "./settings-dom.js";
 
 function setAttributeIfChanged(element, name, value) {
   if (element.getAttribute(name) !== value) element.setAttribute(name, value);
 }
+
+// How the marker list compares typed text with a marker or a dictionary's
+// name: a name typed with its spaces and the marker made from it are the same.
+const searchable = text => text.normalize("NFKC").replaceAll(/[_\s]+/gu, "-").toLocaleLowerCase();
+const searchTerms = texts => texts.filter(Boolean).map(searchable);
+
+const GLOSSARY_DESCRIPTIONS = {
+  "": "Definitions",
+  "-brief": "Brief definitions",
+  "-no-dictionary": "Definitions without the dictionary's name",
+  "-plain": "Plain-text definitions",
+  "-plain-no-dictionary": "Plain-text definitions without the dictionary's name",
+};
+// What guides, and lists before this one, write for a dictionary's marker:
+// typing it lists every dictionary there is to choose.
+const GLOSSARY_PLACEHOLDERS = ["single-glossary-DICTIONARY", "single-glossary-id--PACKAGE-ID"];
+const NO_DICTIONARIES = [];
+const NO_DICTIONARIES_NOTE = "No installed dictionary has definitions. Import one in Dictionaries to choose it here.";
+// The note stands where the dictionaries would, so it is found as they are.
+const DICTIONARIES_NOTE_OPTION = { search: searchTerms(GLOSSARY_PLACEHOLDERS) };
+
+// The marker list's entries for a library, in its order: each dictionary with
+// definitions, then each frequency dictionary. `variants` are the other forms of
+// the definitions markers, listed only while the typed text asks for one.
+function dictionaryMarkerOptions(dictionaries) {
+  const markers = installedDictionaryMarkers(dictionaries);
+  const option = (dictionary, key, name, description, terms) => ({
+    key: `${dictionary.id} ${key}`,
+    marker: name,
+    value: `{${name}}`,
+    dictionary: dictionary.displayName || dictionary.title,
+    description: dictionary.enabled === false ? `${description} (disabled)` : description,
+    search: searchTerms([dictionary.title, dictionary.displayName, ...terms]),
+  });
+  const glossaryOption = (dictionary, ending) => option(dictionary, `glossary${ending}`, `${markers.get(dictionary.id).glossary}${ending}`,
+    GLOSSARY_DESCRIPTIONS[ending], [...writtenGlossaryMarkers(dictionary), ...GLOSSARY_PLACEHOLDERS]);
+  const defining = dictionaries.filter(({ termCount }) => termCount > 0);
+  const glossaries = defining.map(dictionary => glossaryOption(dictionary, ""));
+  const variants = defining.flatMap(dictionary => GLOSSARY_VARIANTS.map(({ ending }) => {
+    const variant = glossaryOption(dictionary, ending);
+    return { ...variant, unlessFound: variant.search, search: variant.search.map(term => `${term}${ending}`) };
+  }));
+  const frequencies = dictionaries.flatMap((dictionary) => {
+    const { frequency, frequencyNumber } = markers.get(dictionary.id);
+    return [[frequency, "Frequency", "single-frequency-DICTIONARY"],
+      [frequencyNumber, "Frequency as a number", "single-frequency-number-DICTIONARY"]].filter(([name]) => name !== null)
+      .map(([name, description, placeholder]) => option(dictionary, description, name, description, [name, placeholder]));
+  });
+  return { listed: [...glossaries, ...frequencies], variants, hasDefinitions: defining.length > 0 };
+}
+
+const asksForVariant = query => GLOSSARY_VARIANTS.some(({ ending }) => query.includes(ending.slice(1)));
+const optionMatches = ({ search, unlessFound = [] }, query) => query === ""
+  || (search.some(term => term.includes(query)) && !unlessFound.some(term => term.includes(query)));
 
 function intersectingMarkerSelection(value, selectionStart, selectionEnd) {
   const collapsed = selectionStart === selectionEnd;
@@ -49,7 +104,9 @@ function markerLikeTokenQuery(token) {
   return query;
 }
 
-function singleTokenSelection(value, selectionStart, selectionEnd) {
+// `namesDictionary` says whether text finds an installed dictionary, whose name is
+// the one kind of token with spaces in it.
+function singleTokenSelection(value, selectionStart, selectionEnd, namesDictionary) {
   const trimmedStart = value.length - value.trimStart().length;
   const trimmedEnd = value.trimEnd().length;
   if (trimmedStart >= trimmedEnd || trimmedStart > selectionStart || selectionEnd > trimmedEnd) return null;
@@ -58,19 +115,36 @@ function singleTokenSelection(value, selectionStart, selectionEnd) {
   const completeMarkerBoundary = collapsed && token.startsWith("{") && token.endsWith("}")
     && (selectionStart === trimmedStart || selectionStart === trimmedEnd);
   if (completeMarkerBoundary) return null;
-  const query = markerLikeTokenQuery(token);
+  const query = namesDictionary(token) ? token : markerLikeTokenQuery(token);
   return query === null ? null : { start: trimmedStart, end: trimmedEnd, query };
 }
 
-function markerSelection(value, selectionStart, selectionEnd) {
+function markerSelection(value, selectionStart, selectionEnd, namesDictionary) {
   const selection = intersectingMarkerSelection(value, selectionStart, selectionEnd)
     ?? partialMarkerSelection(value, selectionStart, selectionEnd)
-    ?? singleTokenSelection(value, selectionStart, selectionEnd);
+    ?? singleTokenSelection(value, selectionStart, selectionEnd, namesDictionary);
   if (selection) return selection;
   return { start: selectionStart, end: selectionEnd, query: "" };
 }
 
-function createMarkerCombobox(document, id, labelText, onValue, markerListed = () => true) {
+// The two lines of a list entry: a marker and what it writes, or a dictionary's
+// name and what of it is written, then the marker choosing it inserts.
+function markerOptionContent(document, { value, description, dictionary }) {
+  const code = document.createElement("code");
+  code.textContent = value;
+  const hint = document.createElement("span");
+  hint.className = "anki-marker-hint";
+  hint.textContent = description;
+  if (dictionary === undefined) return [code, hint];
+  const heading = document.createElement("span");
+  heading.className = "anki-marker-dictionary";
+  const name = document.createElement("bdi");
+  name.textContent = dictionary;
+  heading.append(name, " ", hint);
+  return [heading, code];
+}
+
+function createMarkerCombobox(document, id, labelText, onValue, markerListed, readDictionaryOptions) {
   const root = document.createElement("div");
   root.className = "anki-marker-combobox";
   root.innerHTML = `<div class="anki-marker-combobox-editor">
@@ -96,42 +170,48 @@ function createMarkerCombobox(document, id, labelText, onValue, markerListed = (
   editor.setAttribute("aria-describedby", `${status.id} ${error.id}`);
   toggle.setAttribute("aria-controls", listbox.id);
 
-  const empty = document.createElement("div");
-  empty.className = "anki-marker-empty";
-  empty.setAttribute("role", "presentation");
-  empty.setAttribute("aria-hidden", "true");
-  empty.textContent = "No markers match. Keep typing to use this text as-is.";
-  empty.hidden = true;
-  const options = ANKI_TEMPLATE_MARKER_OPTIONS.map((marker, index) => {
-    const option = document.createElement("div");
-    option.id = `${id}-option-${index + 1}`;
-    option.className = "anki-marker-option";
-    option.dataset.marker = marker.value;
-    option.setAttribute("role", "option");
-    option.setAttribute("aria-selected", "false");
-    option.setAttribute("aria-label", `${marker.value}: ${marker.description}`);
-    const value = document.createElement("code");
-    value.textContent = marker.value;
-    const description = document.createElement("span");
-    description.textContent = marker.description;
-    option.append(value, description);
-    option.addEventListener("pointerenter", () => {
-      if (!option.hidden) setActive(index);
+  function createMessage(className, text) {
+    const message = document.createElement("div");
+    message.className = `anki-marker-message ${className}`;
+    message.setAttribute("role", "presentation");
+    message.setAttribute("aria-hidden", "true");
+    message.textContent = text;
+    message.hidden = true;
+    return message;
+  }
+
+  const empty = createMessage("anki-marker-empty", "No markers match. Keep typing to use this text as-is.");
+  const noDictionaries = createMessage("anki-marker-no-dictionaries", NO_DICTIONARIES_NOTE);
+  let optionCount = 0;
+
+  function createOption(marker) {
+    const element = document.createElement("div");
+    const option = { ...marker, element };
+    optionCount += 1;
+    element.id = `${id}-option-${optionCount}`;
+    element.className = "anki-marker-option";
+    element.dataset.marker = marker.value;
+    element.setAttribute("role", "option");
+    element.setAttribute("aria-selected", "false");
+    element.setAttribute("aria-label", `${marker.dictionary ?? marker.value}: ${marker.description}`);
+    element.append(...markerOptionContent(document, marker));
+    element.addEventListener("pointerenter", () => {
+      if (!element.hidden) setActive(option);
     });
-    option.addEventListener("pointerdown", event => event.preventDefault());
-    option.addEventListener("click", () => select(index));
-    listbox.append(option);
-    return {
-      ...marker,
-      element: option,
-      search: `${marker.marker} ${marker.value}`.toLocaleLowerCase(),
-    };
-  });
-  listbox.append(empty);
+    element.addEventListener("pointerdown", event => event.preventDefault());
+    element.addEventListener("click", () => select(option));
+    return option;
+  }
+
+  const languageOptions = ANKI_TEMPLATE_MARKER_OPTIONS
+    .map(marker => createOption({ ...marker, search: searchTerms([marker.marker]) }));
+  let options = languageOptions;
+  let listedDictionaries = null;
+  listbox.append(...options.map(option => option.element), noDictionaries, empty);
 
   let open = false;
   let showAll = false;
-  let active = -1;
+  let active = null;
   let composing = false;
   let committedValue = "";
 
@@ -140,44 +220,66 @@ function createMarkerCombobox(document, id, labelText, onValue, markerListed = (
     setAttributeIfChanged(listbox, "aria-label", `Marker suggestions for ${value}`);
   }
 
-  function setActive(index) {
-    active = index;
-    for (const [optionIndex, option] of options.entries()) {
-      option.element.setAttribute("aria-selected", `${open && optionIndex === active}`);
+  function setActive(option) {
+    active = option;
+    for (const candidate of options) {
+      candidate.element.setAttribute("aria-selected", `${open && candidate === active}`);
     }
-    if (open && active >= 0) {
-      editor.setAttribute("aria-activedescendant", options[active].element.id);
-      options[active].element.scrollIntoView?.({ block: "nearest" });
+    if (open && active) {
+      editor.setAttribute("aria-activedescendant", active.element.id);
+      active.element.scrollIntoView?.({ block: "nearest" });
     } else {
       editor.removeAttribute("aria-activedescendant");
     }
   }
 
-  function visibleOptions() {
-    return options.map((option, index) => option.element.hidden ? -1 : index).filter(index => index >= 0);
+  const visibleOptions = () => options.filter(option => !option.element.hidden);
+  function namesDictionary(text) {
+    const { listed, variants } = readDictionaryOptions();
+    return [...listed, ...variants].some(option => optionMatches(option, searchable(text)));
+  }
+
+  const currentSelection = () =>
+    markerSelection(editor.value, editor.selectionStart, editor.selectionEnd, namesDictionary);
+
+  // The library's entries are built while the list is open, and again only when
+  // the library or the forms asked for change. The highlighted one stays so.
+  function updateDictionaryOptions(query) {
+    const { listed, variants } = readDictionaryOptions();
+    const wanted = asksForVariant(query) ? variants : null;
+    if (listedDictionaries?.listed === listed && listedDictionaries.variants === wanted) return;
+    listedDictionaries = { listed, variants: wanted };
+    const previous = options.slice(languageOptions.length);
+    const next = [...listed, ...wanted ?? []].map(createOption);
+    noDictionaries.before(...next.map(option => option.element));
+    options = [...languageOptions, ...next];
+    if (previous.includes(active)) active = next.find(option => option.key === active.key) ?? null;
+    for (const option of previous) option.element.remove();
+  }
+
+  function statusText(visible, query) {
+    const note = noDictionaries.hidden ? "" : ` ${NO_DICTIONARIES_NOTE}`;
+    if (visible.length > 0) {
+      return `${visible.length} marker suggestion${visible.length === 1 ? "" : "s"} available. Use Arrow keys and Enter to select.${note}`;
+    }
+    if (note) return NO_DICTIONARIES_NOTE;
+    return query ? `No marker suggestions match ${query}. Keep typing to use this text as-is.`
+      : "No marker suggestions are available.";
   }
 
   function refreshOptions() {
-    const selection = markerSelection(editor.value, editor.selectionStart, editor.selectionEnd);
-    const query = showAll ? "" : selection.query.toLocaleLowerCase();
+    const typed = showAll ? "" : currentSelection().query;
+    const query = searchable(typed);
+    updateDictionaryOptions(query);
     for (const option of options) {
-      option.element.hidden = !markerListed(option) || (query !== "" && !option.search.includes(query));
+      option.element.hidden = !markerListed(option) || !optionMatches(option, query);
     }
+    noDictionaries.hidden = readDictionaryOptions().hasDefinitions || !optionMatches(DICTIONARIES_NOTE_OPTION, query);
     const visible = visibleOptions();
-    empty.hidden = visible.length !== 0;
-    if (!visible.includes(active)) {
-      const exact = visible.find(index => options[index].value === editor.value);
-      setActive(exact ?? visible[0] ?? -1);
-    } else {
-      setActive(active);
-    }
-    if (visible.length === 0) {
-      status.textContent = query
-        ? `No marker suggestions match ${selection.query}. Keep typing to use this text as-is.`
-        : "No marker suggestions are available.";
-    } else {
-      status.textContent = `${visible.length} marker suggestion${visible.length === 1 ? "" : "s"} available. Use Arrow keys and Enter to select.`;
-    }
+    empty.hidden = visible.length !== 0 || !noDictionaries.hidden;
+    const kept = visible.includes(active) ? active : visible.find(option => option.value === editor.value);
+    setActive(kept ?? visible[0] ?? null);
+    status.textContent = statusText(visible, typed);
   }
 
   function setOpen(value, all = false) {
@@ -190,7 +292,7 @@ function createMarkerCombobox(document, id, labelText, onValue, markerListed = (
     if (open) refreshOptions();
     else {
       status.textContent = "";
-      setActive(-1);
+      setActive(null);
     }
   }
 
@@ -199,10 +301,10 @@ function createMarkerCombobox(document, id, labelText, onValue, markerListed = (
     onValue(editor.value);
   }
 
-  function select(index) {
-    if (index < 0 || options[index].element.hidden) return;
-    const selection = markerSelection(editor.value, editor.selectionStart, editor.selectionEnd);
-    const value = options[index].value;
+  function select(option) {
+    if (option.element.hidden) return;
+    const selection = currentSelection();
+    const { value } = option;
     editor.value = `${editor.value.slice(0, selection.start)}${value}${editor.value.slice(selection.end)}`;
     const caret = selection.start + value.length;
     editor.setSelectionRange(caret, caret);
@@ -222,8 +324,7 @@ function createMarkerCombobox(document, id, labelText, onValue, markerListed = (
   }
 
   function moveActiveToEdge(last) {
-    const visible = visibleOptions();
-    setActive(last ? visible.at(-1) ?? -1 : visible[0] ?? -1);
+    setActive(visibleOptions().at(last ? -1 : 0) ?? null);
   }
 
   function handleOpenKey(event) {
@@ -240,7 +341,7 @@ function createMarkerCombobox(document, id, labelText, onValue, markerListed = (
         moveActiveToEdge(true);
         return true;
       case "Enter":
-        if (event.shiftKey || active < 0) return false;
+        if (event.shiftKey || !active) return false;
         select(active);
         return true;
       case "Escape":
@@ -327,6 +428,9 @@ export function createAnkiSettingsController({
   // The edited profile `{ id, language, packSettings }`, or null: every marker,
   // family and suggestion, as for Japanese.
   readProfile = () => null,
+  // The packages of the edited profile's library, in its order: a new array
+  // whenever one changes.
+  readDictionaries = () => NO_DICTIONARIES,
 }) {
   const { ANKI_FIELDS, ANKI_OVERWRITE_MODES, normaliseAnkiConnectUrl, optionRequirementMet } = document.defaultView.HDReaderOptions;
   // docs/languages.md 12: markers the edited profile's language lacks are not
@@ -339,6 +443,17 @@ export function createAnkiSettingsController({
   };
   const markerAvailable = marker => ANKI_MARKER_REQUIREMENTS[marker] === undefined
     || requirementMet(ANKI_MARKER_REQUIREMENTS[marker]);
+  let optionLibrary = null;
+  let libraryOptions = null;
+  // The entries of the edited profile's library, made again when it changes.
+  const dictionaryOptions = () => {
+    const library = readDictionaries();
+    if (library !== optionLibrary) {
+      optionLibrary = library;
+      libraryOptions = dictionaryMarkerOptions(library);
+    }
+    return libraryOptions;
+  };
   const familiesListed = () => requirementMet("ankiNoteTypeFamilies");
   const modelFamily = model => (familiesListed() ? ankiSetupFamily(model) : null);
   const fieldAliases = () => {
@@ -429,7 +544,7 @@ export function createAnkiSettingsController({
     const id = `opt-anki-template-${++nextTemplateId}`;
     let record;
     const combobox = createMarkerCombobox(document, id, field, value => editTemplate(record.field, { value }),
-      marker => markerAvailable(marker.marker));
+      marker => markerAvailable(marker.marker), dictionaryOptions);
     const editor = combobox.editor;
     row.querySelector(".anki-template-mode").before(combobox.root);
     label.htmlFor = editor.id;
@@ -800,6 +915,7 @@ export function createAnkiTemplateSettingsController({
   capabilities = { screenshot: true },
   createId = () => document.defaultView.crypto.randomUUID(),
   readProfile = () => null,
+  readDictionaries = () => NO_DICTIONARIES,
 }) {
   const {
     ANKI_TEMPLATE_CONFIG_KEYS,
@@ -850,6 +966,7 @@ export function createAnkiTemplateSettingsController({
     capabilities,
     readOwnerKey: () => selected().template.id,
     readProfile,
+    readDictionaries,
   });
 
   function uniqueId() {

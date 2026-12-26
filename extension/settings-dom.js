@@ -30,21 +30,28 @@ const STATUS_CLASSES = {
 const COPY_LABEL = "Copy error details";
 const COPY_FEEDBACK_MS = 2000;
 const errorCopies = new WeakMap();
+const copyFeedback = new WeakMap();
 
-async function copyErrorDetails(copy) {
-  const { button, entry } = copy;
+// Puts `text` on the clipboard and says so on the button for a moment, then
+// gives the button `label` back.
+export async function copyFromButton(button, text, label) {
   const window = button.ownerDocument.defaultView;
-  const log = window[DEBUG_LOG];
-  let label = "Copied";
+  let feedback = "Copied";
   try {
-    await window.navigator.clipboard.writeText(formatDebugErrorReport(log, entry, { userAgent: window.navigator.userAgent }));
+    await window.navigator.clipboard.writeText(text);
   } catch (error) {
-    log.record("warn", "could not copy error details:", error);
-    label = "Could not copy";
+    window[DEBUG_LOG].record("warn", `could not ${label.toLowerCase()}:`, error);
+    feedback = "Could not copy";
   }
-  button.textContent = label;
-  window.clearTimeout(copy.timer);
-  copy.timer = window.setTimeout(() => { button.textContent = COPY_LABEL; }, COPY_FEEDBACK_MS);
+  button.textContent = feedback;
+  window.clearTimeout(copyFeedback.get(button));
+  copyFeedback.set(button, window.setTimeout(() => { button.textContent = label; }, COPY_FEEDBACK_MS));
+}
+
+function copyErrorDetails({ button, entry }) {
+  const window = button.ownerDocument.defaultView;
+  return copyFromButton(button,
+    formatDebugErrorReport(window[DEBUG_LOG], entry, { userAgent: window.navigator.userAgent }), COPY_LABEL);
 }
 
 // While `output` shows the error kept as `entry`, a "Copy error details"
@@ -59,7 +66,7 @@ export function showErrorCopy(output, entry, anchor = output) {
     button.className = "ghost copy-error-details";
     button.textContent = COPY_LABEL;
     if (output.id) button.setAttribute("aria-describedby", output.id);
-    copy = { button, entry, timer: null };
+    copy = { button, entry };
     button.addEventListener("click", () => { void copyErrorDetails(copy); });
     anchor.after(button);
     errorCopies.set(output, copy);
