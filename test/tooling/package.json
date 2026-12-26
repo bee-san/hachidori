@@ -38,6 +38,9 @@
   },
   "overrides": {
     "css-what": "8.1.0",
-    "parse5": "^8.1.1"
+    "parse5": "^8.1.1",
+    "multimatch": {
+      "minimatch": "11.0.10"
+    }
   }
 }
