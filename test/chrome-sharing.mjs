@@ -19,6 +19,7 @@ import { CUSTOM_DICTIONARY_ID, CUSTOM_DICTIONARY_SOURCE_KEY, CUSTOM_DICTIONARY_T
 import { BlobReader, TextWriter, ZipReader } from "../extension/vendor/zip.js";
 import { DEFAULT_SHARING_PORT } from "../extension/sharing-protocol.js";
 import { startAnkiRelayServer } from "./anki-relay-server.mjs";
+import { buildTitledZip } from "./make-fixture.mjs";
 import { AnkiConnectError, answerAnkiConnect } from "./anki-connect-fake.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -101,11 +102,13 @@ const CHECKS = [
   "a real linked overlay keeps local preferences through host edits, disconnection, restart and Unlink and explains mining capabilities",
   "a second browser left on the default port, sharing as it does from install, moves to the relay's port in Settings and finds the host there",
   "the linked browser releases its local engine, labels host memory, and keeps audio available after a restart",
+  "of two dictionaries that have the word, the relay's /ankiFields fills one's title and package-ID markers with that dictionary's text only",
 ];
 const LINKED_IMPORT_CHECK = CHECKS[13];
 const LINKED_OVERLAY_CHECK = CHECKS[14];
 const PORT_MISMATCH_CHECK = CHECKS[15];
 const LINKED_MEMORY_CHECK = CHECKS[16];
+const DICTIONARY_MARKER_CHECK = CHECKS[17];
 const results = [];
 const diagnostics = [];
 
@@ -399,6 +402,34 @@ async function importFixture(page) {
     await new Promise((resolveWait) => setTimeout(resolveWait, 250));
     importState = await page.evaluate(() => (document.querySelector("#import-state")?.textContent || "").trim());
   }
+}
+
+// The markers that name one dictionary: by title, by package ID, and a variant of the ID's.
+function dictionaryMarkers(titleMarker, id) {
+  return [`single-glossary-${titleMarker}`, `single-glossary-id--${id}`, `single-glossary-id--${id}-brief`];
+}
+
+// Tools such as backfill-anki-yomitan ask /ankiFields for one dictionary's
+// text. The space in this title is a hyphen in its marker.
+async function checkDictionaryMarkers(page, api) {
+  const title = "言ノ果テ ことば";
+  const archive = buildTitledZip(title, { terms: [["食べる", "たべる", "", "", 1, ["consume a meal"], 1, ""]] });
+  const imported = await page.evaluate(async base64 => {
+    const blobUrl = URL.createObjectURL(new Blob([Uint8Array.from(atob(base64), character => character.codePointAt(0))]));
+    try {
+      return await chrome.runtime.sendMessage({ target: "hoshidicts-offscreen", type: "hd_import",
+        requestId: "sharing-suite-marker-import", blobUrl, fileName: "markers.zip" });
+    } finally { URL.revokeObjectURL(blobUrl); }
+  }, archive.toString("base64"));
+  if (!imported?.ok) throw new Error(`the marker dictionary could not be imported: ${imported?.error}`);
+  const { dictionaryState } = await stored(page, ["dictionaryState"]);
+  const markers = dictionaryMarkers("言ノ果テ-ことば", dictionaryState.dictionaries.find(entry => entry.title === title).id);
+  const reply = await api("/ankiFields", { text: "食べる", type: "term", markers: ["glossary", ...markers], maxEntries: 1 });
+  const fields = reply.body?.fields?.[0];
+  check(DICTIONARY_MARKER_CHECK,
+    reply.status === 200 && fields?.glossary?.includes("to eat") && fields.glossary.includes("consume a meal")
+      && markers.every(marker => fields[marker]?.includes("consume a meal") && !fields[marker].includes("to eat")),
+    JSON.stringify({ status: reply.status, fields }));
 }
 
 // Sharing is on by default on the standard port; the suite moves it to the
@@ -733,7 +764,8 @@ try {
   const apiVersion = await api("/yomitanVersion", {});
   const apiTerms = await api("/termEntries", { term: "食べたかった" });
   const apiKanji = await api("/kanjiEntries", { character: "食" });
-  const apiFields = await api("/ankiFields", { text: "食べる", type: "term", markers: ["expression", "reading", "glossary-first", "furigana"], maxEntries: 1, includeMedia: true });
+  const fixtureMarkers = dictionaryMarkers("hachidori-fixture", hostState.dictionaryState.dictionaries.find(entry => entry.title === "hachidori-fixture")?.id);
+  const apiFields = await api("/ankiFields", { text: "食べる", type: "term", markers: ["expression", "reading", "glossary-first", "furigana", ...fixtureMarkers], maxEntries: 1, includeMedia: true });
   const apiFormats = await api("/ankiCardFormats", {});
   const apiTokens = await api("/tokenize", { text: "猫が食べたかった", scanLength: 10 });
   const apiDictionaries = await api("/dictionaries");
@@ -756,6 +788,7 @@ try {
       && apiKanji.status === 200 && Array.isArray(apiKanji.body) && apiKanji.body[0]?.character === "食" && apiKanji.body[0].onyomi?.length > 0
       && apiFields.status === 200 && apiFields.body?.fields?.[0]?.expression === "食べる" && apiFields.body.fields[0].reading === "たべる"
       && typeof apiFields.body.fields[0]["glossary-first"] === "string" && apiFields.body.fields[0]["glossary-first"].includes("to eat")
+      && fixtureMarkers.every(marker => apiFields.body.fields[0][marker]?.includes("to eat"))
       && apiFields.body.fields[0].furigana === "<ruby>食<rt>た</rt></ruby>べる"
       && Array.isArray(apiFields.body.dictionaryMedia) && Array.isArray(apiFields.body.audioMedia)
       && apiFormats.status === 200 && Array.isArray(apiFormats.body) && apiFormats.body.length === 1
@@ -953,6 +986,7 @@ try {
       && JSON.stringify(Object.keys(formatValues.body?.fields?.[0] ?? {})) === JSON.stringify(formatMarkers)
       && formatValues.body.fields[0].expression === "食べる",
     JSON.stringify({ configuredFormats, formatMarkers, formatValues: formatValues.body?.fields }));
+  await checkDictionaryMarkers(hostPage, api);
   const mirroredAnki = await until(async () => {
     const value = (await stored(clientPage, ["options"])).options?.anki;
     return value?.url === hostAnki.url && value.apiKey === "host-secret" ? value : null;

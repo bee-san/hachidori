@@ -170,6 +170,7 @@ test("anki fields render each term through the mining renderer with the requeste
   assert.equal(render.request.sentence, "食べたかった");
   assert.equal(render.request.matched, "食べたかった");
   assert.deepEqual(render.request.dictionaryAliases, { Fixture: "Fix" });
+  assert.deepEqual(render.request.dictionaryIds, { Fixture: "fixture-id", Freq: "freq-id", Kanji: "kanji-id" });
   assert.deepEqual(render.request.frequencyDictionaries, ["Freq"]);
   assert.deepEqual(render.request.term.frequencies[0].frequencyMode, "rank-based");
   assert.deepEqual(render.dictionaryPaths, { Fixture: "/dicts/g1/Fixture", Freq: "/dicts/g1/Freq", Kanji: "/dicts/g1/Kanji" });
