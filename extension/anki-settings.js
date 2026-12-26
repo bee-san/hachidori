@@ -37,7 +37,7 @@ function dictionaryMarkerOptions(dictionaries) {
   const nameOf = ({ displayName, title }) => displayName || title;
   const names = dictionaries.map(nameOf);
   const shared = new Set(names.filter((name, index) => names.indexOf(name) !== index));
-  // A name two dictionaries share is told apart by the title.
+  // A name that more than one dictionary has is told apart by the title.
   const describe = (dictionary, description) => [description, shared.has(nameOf(dictionary)) ? `from ${dictionary.title}` : "",
     dictionary.enabled === false ? "(disabled)" : ""].filter(Boolean).join(" ");
   const option = (dictionary, key, name, description, terms) => ({
