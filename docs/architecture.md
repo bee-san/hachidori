@@ -3554,9 +3554,14 @@ over display names, which retain precedence over package IDs. Frequency markers
 keep their existing sanitizer. Every mining request also carries the package's
 persisted 32-character lowercase hexadecimal ID, exposed as the reserved
 `{single-glossary-id--PACKAGE-ID}` marker for empty, colliding or shadowed
-display names. Settings shows the complete package ID in the dictionary's
-Details metadata so the fallback marker can be copied without inspecting
-storage.
+display names. `anki-dictionary-markers.js` holds these rules for mining and for
+Settings. **Settings → Anki** lists each dictionary with definitions under the
+name the library shows, and the dictionary's Details show the same marker with a
+Copy button: the Display name's marker when it and all its variants can mean no
+other installed dictionary, else the package-ID marker. A title's marker is not
+offered, because a dated title changes with every update. Variants join the list
+while the typed text asks for one. A frequency dictionary's markers come from
+its title alone and are left out where two titles give the same one.
 
 The double hyphen cannot be produced by title/display sanitization. Alias
 changes affect the readable marker, while the package-ID marker stays stable.

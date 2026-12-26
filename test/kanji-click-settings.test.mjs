@@ -55,13 +55,14 @@ function fixture(t, kanjiClickDictionary) {
     ["recommended-install-client.js", ["createRecommendedInstallClient"]],
     ["debug-log.js", ["DEBUG_LOG", "captureDebugLog", "captureDocumentActions", "formatDebugErrorReport",
       "openDebugLogStore", "recordUserError"]],
-    ["settings-dom.js", ["applyPageTheme", "setStatusOutput", "showErrorCopy"]],
+    ["settings-dom.js", ["applyPageTheme", "copyFromButton", "setStatusOutput", "showErrorCopy"]],
     ["settings-search.js", ["createSettingsSearch"]],
     ["experimental-settings.js", ["createExperimentalSettings"]],
     ["theme-store.js", ["createThemeStore"]],
     ["activation-settings.js", ["createActivationSettings"]],
     ["dictionary-progress.js", ["formatBytes"]],
     ["memory-settings.js", ["createMemorySettings"]],
+    ["anki-dictionary-markers.js", ["installedDictionaryMarkers"]],
     ["dictionary-name-drafts.js", ["createDictionaryNameDrafts"]],
     ["dictionary-groups.js", ["createDictionaryGroupController", "normaliseDictionaryGroups"]],
     ["error-text.js", ["describeErrorOrJson"]],
@@ -175,4 +176,31 @@ test("Only show for clicked kanji is saved with the dictionary, and its row says
   await toggle();
   assert.equal("kanjiClickOnly" in applied[1].find(({ id }) => id === BEES.id), false);
   assert.equal(note().hidden, true);
+});
+
+test("Details shows each dictionary's Anki markers, copies them whole and says when a title gives none", async t => {
+  const { window, state } = fixture(t, "");
+  const id = letter => letter.repeat(32);
+  window.adoptState({ ...state(3, []), dictionaries: [PACKAGE(id("c"), "言ノ果テ ことば"),
+    PACKAGE(id("d"), "Jitendex.org [2026-08-11]", { displayName: "Jitendex", frequencyCount: 1 }), KANJIDIC,
+    PACKAGE(id("e"), "Twin", { termCount: 0, frequencyCount: 1 }), PACKAGE(id("f"), "Twin!", { termCount: 0, frequencyCount: 1 }),
+    PACKAGE(id("0"), "Pitch only", { termCount: 0, pitchCount: 1 })] });
+  const row = letter => window.document.querySelector(`.dict-row[data-dictionary-id="${id(letter)}"]`);
+  const markers = letter => [...row(letter).querySelectorAll(".dict-marker code")].map(code => code.textContent);
+  assert.deepEqual(markers("c"), [`{single-glossary-id--${id("c")}}`]);
+  assert.deepEqual(markers("d"), ["{single-glossary-jitendex}", "{single-frequency-jitendexorg-2026-08-11}",
+    "{single-frequency-number-jitendexorg-2026-08-11}"]);
+  assert.deepEqual(markers("a"), [`{single-glossary-id--${id("a")}}`], "a kanji dictionary's entries have a marker too");
+  assert.deepEqual(markers("e"), []);
+  assert.match(row("e").querySelector(".dict-markers").textContent, /^Anki frequency marker None: .*another dictionary's title/u);
+  assert.equal(row("0").querySelector(".dict-markers").hidden, true);
+
+  let copied = null;
+  Object.defineProperty(window.navigator, "clipboard", { configurable: true, value: { writeText: async (text) => { copied = text; } } });
+  const copy = row("d").querySelector(".dict-copy-glossary");
+  assert.equal(copy.getAttribute("aria-description"), "Anki marker for Jitendex.org [2026-08-11]");
+  copy.click();
+  await settle();
+  assert.equal(copied, "{single-glossary-jitendex}");
+  assert.equal(copy.textContent, "Copied");
 });
