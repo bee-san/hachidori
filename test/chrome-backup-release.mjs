@@ -48,7 +48,7 @@ import {
 // HACHIDORI_BACKUP_RELEASE_ZIP uses a local copy of that ZIP, with the
 // release's SHA256SUMS file beside it, instead of the download.
 const [RELEASE_VERSION, RELEASE_COMMIT, RELEASE_SHA256] = (process.env.HACHIDORI_BACKUP_RELEASE
-  || "0.5.1 d41c37abe4ea 416b9e3b110d2a2c1fa9c46735c1a0c4051742f4688c329671d84620ff51477f").split(/\s+/u);
+  || "0.7.0 5860197e9501 2969b8a053301e7a7ea5d298dba269855ea58d3e0cfe1830bf8ca6894083a4b1").split(/\s+/u);
 const RELEASE_ASSET = `hachidori-${RELEASE_VERSION}-${RELEASE_COMMIT}-chrome.zip`;
 const RELEASE_SUMS = `hachidori-${RELEASE_VERSION}-${RELEASE_COMMIT}-SHA256SUMS.txt`;
 
